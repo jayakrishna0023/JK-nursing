@@ -14,7 +14,6 @@ const loadLeaflet = () => leafletP || (leafletP = new Promise((ok, no) => {
   const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(c);
   const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'; s.onload = ok; s.onerror = () => { leafletP = null; no(); }; document.head.appendChild(s);
 }));
-if (hasG) gsap.registerPlugin(...[window.ScrollTrigger, window.SplitText, window.Flip].filter(Boolean));
 if (window.ScrollTrigger) ScrollTrigger.config({ ignoreMobileResize: true });
 if (!anim || !window.ScrollTrigger) document.documentElement.classList.add('no-anim');
 const EASE = 'expo.out';
@@ -56,7 +55,7 @@ const lock = on => document.documentElement.classList.toggle('lock', on);
 function modal(html, wide) { const m = $('#modal'); m.className = 'modal' + (wide ? ' wide' : ''); m.innerHTML = `<button class="x" aria-label="Close" data-x>${icon.x}</button>` + html; m.setAttribute('aria-hidden', 'false'); requestAnimationFrame(() => { m.classList.add('on'); $('#veil').classList.add('on'); }); lock(true); m.querySelector('[data-x]').onclick = closeAll; setTimeout(() => m.querySelector('input,button.btn')?.focus(), 350); }
 function drawer(html) { const d = $('#drawer'); d.innerHTML = html; d.classList.add('on'); d.setAttribute('aria-hidden', 'false'); $('#veil').classList.add('on'); lock(true); }
 function closeAll() { $('#modal').classList.remove('on'); $('#drawer').classList.remove('on'); $('#veil').classList.remove('on'); $('#modal').setAttribute('aria-hidden', 'true'); $('#drawer').setAttribute('aria-hidden', 'true'); lock(false); }
-function ovOpen(id) { const o = $('#' + id); o.classList.add('on'); o.setAttribute('aria-hidden', 'false'); lock(true); if (anim) gsap.fromTo(o.querySelectorAll('.mnav a span,.sbox,.lab,.chipsr'), { yPercent: 100, opacity: 0 }, { yPercent: 0, opacity: 1, duration: .9, stagger: .05, ease: EASE, delay: .3 }); if (id === 'search') { searchRun(); setTimeout(() => $('#sq').focus(), 300); } }
+function ovOpen(id) { const o = $('#' + id); o.classList.add('on'); o.setAttribute('aria-hidden', 'false'); lock(true); stagger(o.querySelectorAll('.mnav a,.sbox,.chipsr'), { opacity: 0, transform: 'translateY(30px)' }, 60, 700); if (id === 'search') { searchRun(); setTimeout(() => $('#sq').focus(), 300); } }
 function ovClose(id) { const o = $('#' + id); if (!o.classList.contains('on')) return; o.classList.remove('on'); o.setAttribute('aria-hidden', 'true'); lock(false); }
 const busy = (b, on, label) => { if (!b) return; if (on) { b.dataset.l = b.innerHTML; b.classList.add('busy'); b.innerHTML = `<span class="spin"></span>${label || ''}`; } else { b.classList.remove('busy'); if (b.dataset.l) b.innerHTML = b.dataset.l; } };
 
@@ -105,14 +104,14 @@ function signIn(after) {
   const err = t => $('#aerr').textContent = t || '';
   let email = '', resendT;
   const startResend = () => { let n = 30; const b = $('#aresend'); b.disabled = true; clearInterval(resendT); resendT = setInterval(() => { b.textContent = n > 0 ? `Resend in ${n--}s` : 'Resend code'; if (n < 0) { b.disabled = false; clearInterval(resendT); } }, 1000); };
-  $('#af1').onsubmit = async e => { e.preventDefault(); err(); const b = e.submitter || $('#af1 .btn'); busy(b, 1, 'Sending'); try { email = $('#ae').value; await API.sendCode(email); $('#aem').textContent = email.trim(); $('#af1').hidden = true; $('#af2').hidden = false; startResend(); $('#otp0').focus(); if (anim) gsap.from('#af2', { y: 16, opacity: 0, duration: .6, ease: EASE }); } catch (x) { err(x.message); } busy(b, 0); };
+  $('#af1').onsubmit = async e => { e.preventDefault(); err(); const b = e.submitter || $('#af1 .btn'); busy(b, 1, 'Sending'); try { email = $('#ae').value; await API.sendCode(email); $('#aem').textContent = email.trim(); $('#af1').hidden = true; $('#af2').hidden = false; startResend(); $('#otp0').focus(); stagger([$('#af2')], { opacity: 0, transform: 'translateY(16px)' }, 0, 600); } catch (x) { err(x.message); } busy(b, 0); };
   const boxes = $$('.otp input');
   boxes.forEach((b, i) => {
     b.oninput = () => { b.value = b.value.replace(/\D/g, '').slice(-1); if (b.value && i < 5) boxes[i + 1].focus(); if (boxes.every(x => x.value)) $('#af2').requestSubmit(); };
     b.onkeydown = e => { if (e.key === 'Backspace' && !b.value && i) boxes[i - 1].focus(); };
     b.onpaste = e => { const t = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6); if (t.length) { e.preventDefault(); t.split('').forEach((c, k) => boxes[k] && (boxes[k].value = c)); boxes[Math.min(5, t.length)].focus(); if (t.length === 6) $('#af2').requestSubmit(); } };
   });
-  $('#af2').onsubmit = async e => { e.preventDefault(); err(); const b = $('#af2 .btn'); busy(b, 1, 'Verifying'); try { const u = await API.verifyCode(email, boxes.map(x => x.value).join('')); clearInterval(resendT); await setUser(u); closeAll(); toast(`Signed in as ${esc(u.email)}`); const a = S.after; S.after = null; a ? a() : route(); } catch (x) { err(x.message); boxes.forEach(x => x.value = ''); boxes[0].focus(); if (anim) gsap.fromTo('.otp', { x: -8 }, { x: 0, duration: .5, ease: 'elastic.out(1,.3)' }); } busy(b, 0); };
+  $('#af2').onsubmit = async e => { e.preventDefault(); err(); const b = $('#af2 .btn'); busy(b, 1, 'Verifying'); try { const u = await API.verifyCode(email, boxes.map(x => x.value).join('')); clearInterval(resendT); await setUser(u); closeAll(); toast(`Signed in as ${esc(u.email)}`); const a = S.after; S.after = null; a ? a() : route(); } catch (x) { err(x.message); boxes.forEach(x => x.value = ''); boxes[0].focus(); if (MO) $('.otp')?.animate([{ translate: '0' }, { translate: '-8px' }, { translate: '7px' }, { translate: '-4px' }, { translate: '2px' }, { translate: '0' }], { duration: 440 }); } busy(b, 0); };
   $('#aback').onclick = () => { $('#af2').hidden = true; $('#af1').hidden = false; err(); };
   $('#aresend').onclick = async () => { try { await API.sendCode(email); toast('New code sent'); startResend(); } catch (x) { err(x.message); } };
 }
@@ -192,7 +191,7 @@ function locModal(then, why) {
     if (circ) { circ.remove(); circ = null; }
     if (geo.src === 'gps' && geo.accuracy > 15) circ = L.circle(ll, { radius: geo.accuracy, color: css('--leaf'), weight: 1, fillOpacity: .08, interactive: false }).addTo(map);
     [80, 420].forEach(ms => setTimeout(() => map && map.invalidateSize(), ms));
-    if (anim) gsap.fromTo('#lmapw', { clipPath: 'inset(0 0 100% 0 round 16px)' }, { clipPath: 'inset(0 0 0% 0 round 16px)', duration: .8, ease: EASE, clearProps: 'clipPath' });
+    if (MO) $('#lmapw')?.animate([{ clipPath: 'inset(0 0 100% 0 round 16px)' }, { clipPath: 'inset(0 0 0% 0 round 16px)' }], { duration: 800, easing: EZ });
   };
 
   const checkPin = async () => {
@@ -231,7 +230,7 @@ function locModal(then, why) {
         <span>${esc([r.street, r.area, r.city].filter(Boolean).join(', ') || 'Street not found')}${r.pincode ? ' · ' + esc(r.pincode) : ''}</span>
         <span>${f.house.value.trim() ? 'Check the house number, then drag the pin onto your door.' : '<b>Add your house or flat number above.</b> GPS cannot see it.'}${q[0] === 'good' ? '' : ' Your device gave a wide estimate, which is common on laptops, so drag the pin to the right spot.'}</span>`;
       showMap(); checkPin();
-      if (anim) gsap.fromTo('#lform input', { boxShadow: `0 0 0 3px ${css('--leaf')}55` }, { boxShadow: '0 0 0 0px transparent', duration: 1.4, stagger: .05, ease: 'power2.out' });
+      if (MO) $$('#lform input').forEach((x, i) => x.animate([{ boxShadow: `0 0 0 3px ${css('--leaf')}55` }, { boxShadow: '0 0 0 0px transparent' }], { duration: 1400, delay: i * 50, easing: 'ease-out' }));
       (f.house.value.trim() ? f.street.value.trim() ? null : f.street : f.house)?.focus();
     } catch (x) { st.hidden = true; err(x.message); f.house.focus(); }
     busy(b, 0);
@@ -249,7 +248,7 @@ function locModal(then, why) {
     if (pinState === 'bad') { mark('pincode', 1); f.pincode.focus(); return err(`Pincode ${v.pincode} does not exist. Check the number.`); }
     const keep = v.pincode === geoPin && geo.lat != null ? geo : { lat: null, lng: null, accuracy: null, src: null };
     const bad = API.checkAddress({ ...v, lat: keep.lat, lng: keep.lng });
-    if (bad) { if (f[bad.field]) { mark(bad.field, 1, bad.message); f[bad.field].focus(); f[bad.field].scrollIntoView({ block: 'center', behavior: anim ? 'smooth' : 'auto' }); if (anim) gsap.fromTo(f[bad.field], { x: -6 }, { x: 0, duration: .5, ease: 'elastic.out(1,.3)' }); } return err(bad.message); }
+    if (bad) { if (f[bad.field]) { mark(bad.field, 1, bad.message); f[bad.field].focus(); f[bad.field].scrollIntoView({ block: 'center', behavior: MO ? 'smooth' : 'auto' }); if (MO) f[bad.field].animate([{ translate: '0' }, { translate: '-7px' }, { translate: '6px' }, { translate: '-4px' }, { translate: '2px' }, { translate: '0' }], { duration: 420 }); } return err(bad.message); }
     if (keep.lat == null && !warnedNoPin) { warnedNoPin = true; $('#lsave').textContent = 'Save without a map pin'; return err('There is no map pin yet. Use Detect my location or Place the pin, so the courier can find your door. Or save without one.'); }
     const b = $('#lsave'); busy(b, 1, 'Saving');
     await setLoc({ ...v, ...keep });
@@ -272,13 +271,16 @@ function add(pid, size = 0, pot = 0, qty = 1, from) {
   if (inCart + qty > p.stock) { toast(`Only ${p.stock} ${esc(p.name)} in stock`); return; }
   const ex = S.cart.find(c => c.pid === pid && c.size === size && c.pot === pot);
   ex ? ex.qty += qty : S.cart.push({ pid, size, pot, qty }); saveCart();
-  if (from && anim) {
+  if (from && MO) {
     const r = from.getBoundingClientRect(), t = $('#cartB').getBoundingClientRect(), f = document.createElement('div');
-    f.className = 'fly'; f.innerHTML = `<img src="${esc(img(p))}" alt="">`; document.body.append(f);
-    gsap.set(f, { left: r.left + r.width / 2 - 36, top: r.top + r.height / 2 - 45, opacity: 0, scale: 1.4 });
-    gsap.timeline({ onComplete: () => { f.remove(); gsap.fromTo('#cb', { scale: 1.5 }, { scale: 1, duration: .6, ease: 'back.out(3)' }); } })
-      .to(f, { opacity: 1, scale: 1, duration: .3, ease: 'power2.out' })
-      .to(f, { left: t.left + t.width / 2 - 36, top: t.top + t.height / 2 - 45, scale: .2, opacity: .3, duration: .8, ease: 'power3.inOut' });
+    f.className = 'fly'; f.innerHTML = `<img src="${esc(img(p))}" alt="">`; f.style.left = f.style.top = '0px'; document.body.append(f);
+    const x0 = r.left + r.width / 2 - 36, y0 = r.top + r.height / 2 - 45, x1 = t.left + t.width / 2 - 36, y1 = t.top + t.height / 2 - 45;
+    f.animate([
+      { transform: `translate(${x0}px,${y0}px) scale(1.35)`, opacity: 0 },
+      { transform: `translate(${x0}px,${y0 - 20}px) scale(1)`, opacity: 1, offset: .18 },
+      { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 140}px) scale(.62) rotate(-10deg)`, opacity: 1, offset: .6 },
+      { transform: `translate(${x1}px,${y1}px) scale(.16) rotate(4deg)`, opacity: .5 }
+    ], { duration: 950, easing: 'cubic-bezier(.45,0,.25,1)' }).finished.then(() => { f.remove(); pop($('#cb'), 1.7); pop($('#cartB'), 1.1); });
   }
   toast(`${esc(p.name)} added to cart`, img(p));
 }
@@ -290,7 +292,7 @@ function cartOpen() {
    <div style="border-top:1px solid var(--line);padding-top:16px;display:grid;gap:6px"><div class="sumrow"><span>Subtotal</span><span class="num">${inr(sub)}</span></div><div class="sumrow"><span>Delivery</span><span>${ship ? inr(ship) : 'Free'}</span></div><div class="sumrow" style="font:600 26px var(--f-display);margin-top:6px"><span>Total</span><span class="num">${inr(sub + ship)}</span></div></div>
    <button class="btn p wide" style="margin-top:16px" ${S.cart.length ? '' : 'disabled'} onclick="VG.checkout()">Checkout <span class="ar">→</span></button>`);
   $('#drawer [data-x]').onclick = closeAll; $$('#drawer a').forEach(a => a.addEventListener('click', closeAll));
-  if (anim) gsap.from('#cl .ci', { x: 30, opacity: 0, stagger: .05, duration: .7, delay: .2, ease: EASE });
+  stagger($$('#cl .ci'), { opacity: 0, transform: 'translateX(36px)' }, 60, 600);
 }
 function cq(i, d) { const c = S.cart[i], p = P(c.pid); if (d > 0 && S.cart.filter(x => x.pid === c.pid).reduce((a, x) => a + x.qty, 0) >= p.stock) { toast(`Only ${p.stock} in stock`); return; } c.qty += d; if (c.qty < 1) S.cart.splice(i, 1); saveCart(); cartOpen(); }
 function checkout() {
@@ -326,9 +328,9 @@ function checkout() {
       if (!S.profile?.full_name || !S.profile?.phone) API.updateProfile(S.user.id, { full_name: a.name, phone: a.phone }).then(p => { S.profile = p; header(); }).catch(() => { });
       S.cart = []; saveCart(); S.products = await API.listProducts(); closeAll();
       setTimeout(() => {
-        modal(`<div style="text-align:center;display:grid;gap:10px;justify-items:center"><svg viewBox="0 0 80 80" width="84" aria-hidden="true"><circle cx="40" cy="40" r="36" fill="none" stroke="var(--leaf)" stroke-width="3" pathLength="1" class="ck" style="stroke-dasharray:1;stroke-dashoffset:${anim ? 1 : 0}"/><path d="M24 41l11 11 21-23" fill="none" stroke="var(--leaf)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="ck" style="stroke-dasharray:1;stroke-dashoffset:${anim ? 1 : 0}"/></svg>
+        modal(`<div style="text-align:center;display:grid;gap:10px;justify-items:center"><svg viewBox="0 0 80 80" width="84" aria-hidden="true"><circle cx="40" cy="40" r="36" fill="none" stroke="var(--leaf)" stroke-width="3" pathLength="1" class="ck" style="stroke-dasharray:1;stroke-dashoffset:${MO ? 1 : 0}"/><path d="M24 41l11 11 21-23" fill="none" stroke="var(--leaf)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="1" class="ck" style="stroke-dasharray:1;stroke-dashoffset:${MO ? 1 : 0}"/></svg>
          <h3 class="mh">Order placed</h3><p class="muted"><span class="mono">${esc(code)}</span> · ${inr(sub + ship)}<br>Arriving around ${eta(a.pincode)}. We'll email updates to ${esc(S.user.email)}.</p><button class="btn p" onclick="VG.go('#account-orders')">Track order <span class="ar">→</span></button></div>`);
-        if (anim) gsap.to('.ck', { strokeDashoffset: 0, duration: .8, stagger: .3, ease: 'power2.inOut', delay: .2 });
+        if (MO) $$('.ck').forEach((c, i) => c.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 800, delay: 200 + i * 300, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }));
       }, 450);
     } catch (x) { err(x.message); }
     busy(b, 0);
@@ -339,89 +341,103 @@ function checkout() {
 async function wish(pid, el) {
   if (!S.user) { toast('Sign in to save plants'); signIn(() => wish(pid)); return; }
   const on = !S.wish.has(pid); on ? S.wish.add(pid) : S.wish.delete(pid); badges();
-  $$(`.hrt[data-p="${pid}"]`).forEach(h => { h.classList.toggle('on', on); h.innerHTML = icon.heart(on); if (anim && on) gsap.fromTo(h, { scale: .6 }, { scale: 1, duration: .5, ease: 'back.out(3)' }); });
+  $$(`.hrt[data-p="${pid}"]`).forEach(h => { h.classList.toggle('on', on); h.innerHTML = icon.heart(on); if (on) pop(h, .5); });
   try { await API.setWish(S.user.id, pid, on); toast(on ? 'Saved to your plants' : 'Removed from saved', img(P(pid))); }
   catch (x) { on ? S.wish.delete(pid) : S.wish.add(pid); badges(); toast('Could not update saved plants. ' + esc(x.message)); }
 }
 
 /* ------------------------------------------------------------ shared fragments */
-const card = p => `<article class="card" data-flip-id="p${p.id}" tabindex="0" onclick="VG.go('#product-${p.id}')" onkeydown="if(event.key==='Enter')VG.go('#product-${p.id}')">
- <div class="ph">${p.stock < 1 ? '<span class="tg">Sold out</span>' : p.tag ? `<span class="tg">${esc(p.tag)}</span>` : ''}
+const ICO = {
+  home: '<path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5"/>',
+  truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+  cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  drop: '<path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11Z"/>',
+  paw: '<circle cx="7" cy="9" r="1.8"/><circle cx="12" cy="6.5" r="1.8"/><circle cx="17" cy="9" r="1.8"/><path d="M12 12c-3 0-5.5 3.2-5.5 5.3 0 1.6 1.3 2.2 2.6 2.2 1.2 0 1.8-.7 2.9-.7s1.7.7 2.9.7c1.3 0 2.6-.6 2.6-2.2C17.5 15.2 15 12 12 12Z"/>',
+  hand: '<path d="M7 11V6a2 2 0 0 1 4 0v4M11 9V4.5a2 2 0 0 1 4 0V10M15 8.5a2 2 0 0 1 4 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-2.7L3.4 15a2 2 0 0 1 3.2-2.4L8 14"/>',
+  box: '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'
+};
+const ic = (k, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k]}</svg>`;
+const off = p => p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;
+const stars = r => `<span class="stars" style="--r:${(+r / 5 * 100).toFixed(0)}%" aria-label="Rated ${r} out of 5"></span>`;
+const card = p => `<article class="card" tabindex="0" onclick="VG.go('#product-${p.id}')" onkeydown="if(event.key==='Enter')VG.go('#product-${p.id}')">
+ <div class="ph">${p.stock < 1 ? '<span class="tg out">Sold out</span>' : off(p) ? `<span class="tg">${off(p)}% off</span>` : p.tag ? `<span class="tg soft">${esc(p.tag)}</span>` : ''}
  <button class="hrt ${S.wish.has(p.id) ? 'on' : ''}" data-p="${p.id}" aria-label="Save ${esc(p.name)}" onclick="event.stopPropagation();VG.wish(${p.id},this)">${icon.heart(S.wish.has(p.id))}</button>
  <img class="b1" src="${esc(img(p))}" alt="${esc(p.name)}" loading="lazy"><img class="b2" src="${esc(img2(p))}" alt="" loading="lazy">
- <button class="qa" ${p.stock < 1 ? 'disabled' : ''} onclick="event.stopPropagation();VG.add(${p.id},0,0,1,this.parentNode)">${p.stock < 1 ? 'Sold out' : 'Quick add · ' + inr(p.price)}</button></div>
- <div class="r"><h3>${esc(p.name)}</h3><span class="num">${inr(p.price)}</span></div><div class="latin">${esc(p.latin)}</div></article>`;
-const skCards = n => Array.from({ length: n }, () => '<div><div class="sk" style="aspect-ratio:4/5"></div><div class="sk" style="height:18px;margin-top:14px;width:70%"></div></div>').join('');
-const foot = () => `<footer><div class="wrap"><div class="cols"><div><h4 style="font:300 34px/1.05 var(--f-display);letter-spacing:-.03em">Monthly care notes from the greenhouse.</h4><form class="nl" onsubmit="event.preventDefault();this.reset();VG.toast('Subscribed. The first note arrives on the 1st.')"><input id="nl-e" type="email" required placeholder="Your email" aria-label="Email"><button>Subscribe →</button></form></div>
- <div><h4>Shop</h4><a href="#shop">All plants</a><a href="#finder">Plant finder</a></div><div><h4>Account</h4><a href="#account-orders">Orders</a><a href="#account-saved">Saved plants</a><a href="#account-profile">Profile</a></div><div><h4>Help</h4><a href="#home">Delivery & returns</a><a href="#home">Plant care</a></div></div>
- <div class="big">${MARK(0, 'fmg')}<span>${esc(BRAND)}</span></div><div class="mono" style="margin-top:20px;opacity:.55">© ${new Date().getFullYear()} ${esc(BRAND)} · Photography from Unsplash</div></div></footer>`;
+ <button class="qa" ${p.stock < 1 ? 'disabled' : ''} onclick="event.stopPropagation();VG.add(${p.id},0,0,1,this.parentNode)">${p.stock < 1 ? 'Sold out' : 'Add to cart'}</button></div>
+ <div class="cb"><div class="rt">${stars(p.rating)}<span>${p.rating}</span><span class="dot">·</span><span>${LIGHT[p.light_level]}</span></div>
+ <h3>${esc(p.name)}</h3><div class="latin">${esc(p.latin)}</div>
+ <div class="pr"><b class="num">${inr(p.price)}</b>${p.mrp > p.price ? `<s class="num">${inr(p.mrp)}</s>` : ''}${p.pet_safe ? '<span class="pet">' + ic('paw', 14) + 'Pet safe</span>' : ''}</div></div></article>`;
+const skCards = n => Array.from({ length: n }, () => '<div><div class="sk" style="aspect-ratio:4/5"></div><div class="sk" style="height:16px;margin-top:14px;width:70%"></div><div class="sk" style="height:16px;margin-top:8px;width:40%"></div></div>').join('');
+const TRUST = [['home', 'Grown 8 weeks in our greenhouse', 'Rooted and hardened before it ships'], ['truck', 'Dispatched within 24 hours', 'Ventilated, plastic-free crate'], ['shield', '15-day replacement guarantee', 'Arrives damaged? We replace it'], ['cash', 'Cash on delivery', 'Pay when the courier arrives']];
+const foot = () => `<footer><div class="wrap">
+ <div class="ftop"><div class="fnl"><h4>Care notes, once a month</h4><p>Seasonal watering, repotting and pest advice from our growers. No offers in between.</p><form class="nl" onsubmit="event.preventDefault();this.reset();VG.toast('Subscribed. The first note arrives on the 1st.')"><input id="nl-e" type="email" required placeholder="Your email address" aria-label="Email"><button class="btn l sm">Subscribe</button></form></div>
+ <div class="cols"><div><h4>Shop</h4><a href="#shop">All plants</a>${CATS.slice(0, 4).map(c => `<a href="#shop" onclick="VG.shopCat('${esc(c)}');return false">${esc(c)}</a>`).join('')}</div><div><h4>Help</h4><a href="#finder">Plant finder</a><a href="#home">Delivery and returns</a><a href="#home">15-day guarantee</a><a href="#home">Plant care</a></div><div><h4>Account</h4><a href="#account-orders">Orders</a><a href="#account-saved">Saved plants</a><a href="#account-profile">Address and profile</a></div></div></div>
+ <div class="fbot"><a class="flogo" href="#home">${MARK(30, 'fmg')}<span><b>${esc(BRAND)}</b>Plant nursery · India</span></a><span>Cash on delivery · UPI · Cards</span><span>© ${new Date().getFullYear()} ${esc(BRAND)} · Photography from Unsplash</span></div></div></footer>`;
 
 /* ------------------------------------------------------------ views: storefront */
 /* brand mark: a leaf whose midrib is the shared stem of J and K; the side veins are the K's arms */
-const MARK = (s, id) => `<svg class="mk" viewBox="0 0 48 48" ${s ? `width="${s}" height="${s}"` : ''} aria-hidden="true"><defs><linearGradient id="${id}" x1=".85" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#7FCB93"/><stop offset=".45" stop-color="#2E8656"/><stop offset="1" stop-color="#0E3D27"/></linearGradient></defs><g class="mk-leaf"><path d="M28.5 2C39.5 9.5 44 21.5 40 32.5 37.3 40 31.2 45 24 45 16.6 45 10.4 40.2 8.3 32.4 5.2 20.6 13 8.2 28.5 2Z" fill="url(#${id})"/><path d="M28.5 2C13 8.2 5.2 20.6 8.3 32.4 10.4 40.2 16.6 45 24 45Z" fill="#fff" opacity=".09"/><g fill="none" stroke="#F4F8EF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"><path d="M27 8.5C25 14.5 24 20 24 26.5v3.8c0 3.6-2.4 5.9-5.6 5.9-3 0-5-2-5-4.9"/><path d="M24.4 25.2 33.4 15.6"/><path d="M28.3 21.6 35 31.2"/></g></g></svg>`;
-const ROT = ['low-light bedrooms', 'sunny balconies', 'busy work desks', 'homes with pets', 'first-time plant parents'];
-const SEAL = id => `<svg class="seal" viewBox="0 0 120 120" aria-hidden="true" data-depth="22"><defs><path id="${id}" d="M60 60m-45 0a45 45 0 1 1 90 0a45 45 0 1 1-90 0"/></defs><circle cx="60" cy="60" r="58"/><g class="ring"><text><textPath href="#${id}" textLength="276" lengthAdjust="spacing">GREENHOUSE-GROWN · HAND-PACKED · INDIA · </textPath></text></g><g transform="translate(40 40)">${MARK(40, id + 'g')}</g></svg>`;
-/* soft light motes drifting up through the greenhouse air */
-const MOTES = n => Array.from({ length: n }, (_, k) => `<i class="mote" style="--x:${(k * 37 + 11) % 100}%;--d:${9 + (k * 7) % 9}s;--dl:-${(k * 13) % 17}s;--s:${2 + (k * 5) % 4}px"></i>`).join('');
+const MARK = s => `<svg class="mk" viewBox="0 0 48 48" ${s ? `width="${s}" height="${s}"` : ''} aria-hidden="true"><rect class="mk-bg" width="48" height="48" rx="14"/><path class="mk-st" pathLength="1" d="M25 19.9v12.6a6.6 6.6 0 0 1-13.2 0"/><path class="mk-l mk-lr" d="M25 19.9C25 11.5 30.4 7.3 38.2 7.3 38.2 15.1 33.4 19.9 25 19.9Z"/><path class="mk-l mk-ll" d="M25 18.1C24.4 12.7 20.8 9.7 14.8 9.7 14.8 15.1 18.4 18.1 25 18.1Z"/></svg>`;
 const featured = () => [...S.products].filter(p => p.stock > 0 && p.image_url).sort((a, b) => b.rating - a.rating || b.stock - a.stock).slice(0, 4);
-const pcInner = p => `<span class="pc-im"><img src="${esc(img(p))}" alt=""></span><span class="pc-tx"><span class="lab">${esc(p.tag || 'Top rated')} · ★ ${p.rating}</span><b>${esc(p.name)}</b><span class="latin">${esc(p.latin)}</span><span class="pc-pr"><b class="num">${inr(p.price)}</b>${p.mrp > p.price ? `<s>${inr(p.mrp)}</s><em>−${Math.round((1 - p.price / p.mrp) * 100)}%</em>` : ''}</span></span>`;
+const TABS = [
+  ['best', 'Bestsellers', l => [...l].sort((a, b) => b.rating - a.rating || b.stock - a.stock)],
+  ['new', 'New arrivals', l => [...l].sort((a, b) => b.id - a.id)],
+  ['pet', 'Pet safe', l => l.filter(p => p.pet_safe)],
+  ['easy', 'Easy care', l => l.filter(p => p.care_level === 0)]
+];
+const tabGrid = k => (TABS.find(t => t[0] === k) || TABS[0])[2](S.products).slice(0, 4).map(card).join('') || '<div class="empty">Nothing here yet.</div>';
 function heroHTML() {
   const l = S.loc, when = eta(l?.pincode), n = S.products.filter(p => p.stock > 0).length;
   return `<section class="ed" id="hx">
-   <img class="ed-bg" src="img/p29.jpg" alt="A bright living room filled with potted plants" fetchpriority="high">
-   <div class="wrap ed-in">
-    <p class="ed-k">Plant nursery · Delivering across India</p>
+   <div class="ed-copy"><div class="ed-in">
+    <p class="ed-k">${ic('home', 16)}Greenhouse-grown in India</p>
     <h1 class="ed-h">Healthy plants, grown by us and delivered to your door.</h1>
-    <p class="ed-p">Every plant spends eight weeks in our greenhouse before it ships, and each one comes with a 15-day replacement guarantee.</p>
-    <div class="ed-cta"><a class="btn l" href="#shop">Shop all ${n} plants <span class="ar">→</span></a><a class="ed-link" href="#finder">Not sure what to pick? Try the plant finder</a></div>
-    <button class="ed-loc" onclick="VG.loc()">${icon.pin}<span>${l?.pincode ? `Delivering to <b>${esc(l.area || l.city || '')} ${esc(l.pincode)}</b>${when ? ' · arrives ' + when : ''}` : 'Add your pincode to see the delivery date'}</span><u>${l?.pincode ? 'Change' : 'Add'}</u></button>
-   </div>
+    <p class="ed-p">Every plant spends eight weeks in our greenhouse before it ships, so it arrives rooted and ready for your home.</p>
+    <div class="ed-cta"><a class="btn a" href="#shop">Shop all ${n} plants <span class="ar">→</span></a><a class="btn o" href="#finder">Find a plant for my space</a></div>
+    <dl class="ed-facts"><div><dt><span data-n="8">8</span> weeks</dt><dd>grown under glass</dd></div><div><dt><span data-n="15">15</span> days</dt><dd>replacement guarantee</dd></div><div><dt><span data-n="24">24</span> h</dt><dd>to dispatch</dd></div></dl>
+    <button class="ed-loc" onclick="VG.loc()">${icon.pin}<span>${l?.pincode ? `Delivering to <b>${esc(l.area || l.city || '')} ${esc(l.pincode)}</b>${when ? ' · arrives ' + when : ''}` : 'Add your pincode to see your delivery date'}</span><u>${l?.pincode ? 'Change' : 'Add'}</u></button>
+   </div></div>
+   <figure class="ed-ph"><img src="img/p29.jpg" alt="A bright living room filled with potted plants" fetchpriority="high"><figcaption>Monstera, rubber plant and pothos in a south-facing room</figcaption></figure>
   </section>`;
 }
-function heroInit() {}
+function heroInit() {
+  const t = $('#htabs'); if (!t) return;
+  splitWords($('.ed-h'));
+  // sliding pill behind the active tab
+  const ind = document.createElement('i'); ind.className = 'ind'; t.prepend(ind); t.classList.add('js');
+  const place = b => { ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 4}px)`; };
+  const again = () => { const on = $('#htabs button.on'); if (on && on.isConnected) place(on); };
+  requestAnimationFrame(again); document.fonts?.ready.then(again); if (S.tabRz) removeEventListener('resize', S.tabRz); S.tabRz = again; addEventListener('resize', again, { passive: true });
+  t.onclick = e => { const b = e.target.closest('button'); if (!b || b.classList.contains('on')) return; $$('#htabs button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); place(b); const g = $('#hgrid'); g.innerHTML = tabGrid(b.dataset.t); stagger(g.children, { opacity: 0, transform: 'translateY(26px) scale(.97)' }, 70, 620); };
+}
 function home() {
-  const bench = [...S.products].sort((a, b) => b.rating - a.rating || b.stock - a.stock).slice(0, 7);
   const byLight = i => S.products.filter(p => p.light_level === i).length;
+  const cats = CATS.map(c => [c, S.products.filter(p => p.category === c)]).filter(x => x[1].length);
   return `${heroHTML()}
+  <section class="trust" aria-label="Why ${esc(BRAND)}"><div class="wrap trust-in">${TRUST.map(([k, t, s]) => `<div><span class="ic">${ic(k, 22)}</span><p><b>${t}</b><span>${s}</span></p></div>`).join('')}</div></section>
 
-  <section class="vals" aria-label="Why ${esc(BRAND)}"><div class="wrap vals-in" data-stagger>${[
-    ['<path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5"/>', 'Grown 8 weeks under glass', 'Rooted and hardened before it ships'],
-    ['<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>', 'Dispatched within 24 hours', 'Ventilated, plastic-free crate'],
-    ['<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>', '15-day plant guarantee', 'Damaged or declining? We replace it'],
-    ['<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>', 'Cash on delivery', 'Pay when the courier arrives']
-  ].map(([d, t, s]) => `<div class="val"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span><div><b>${t}</b><span>${s}</span></div></div>`).join('')}</div></section>
+  <section class="sec"><div class="wrap"><div class="sh"><div><h2 data-split>Shop by category</h2><p class="muted">${S.products.length} plants across ${cats.length} categories, all in stock at our greenhouse.</p></div><a class="lnk" href="#shop">View all plants →</a></div>
+   <div class="cats" data-stagger>${cats.map(([c, l]) => `<button class="cat" onclick="VG.shopCat('${esc(c)}')"><span class="ci"><img src="${esc(img(l[0]))}" alt="" loading="lazy"></span><b>${esc(c)}</b><span>${l.length} plant${l.length > 1 ? 's' : ''}</span></button>`).join('')}</div></div></section>
 
-  <section class="sec" id="introSec"><div class="wrap"><div class="lab" style="margin-bottom:28px">Our practice</div>
-   <p class="intro" id="intro">${'Every plant spends at least eight weeks acclimatising in our greenhouse before it ships, so it arrives rooted, hardened to indoor light and ready to put out new leaves in your home.'.split(' ').map(w => `<span class="w">${w}</span>`).join(' ')}</p></div></section>
+  <section class="sec tint"><div class="wrap"><div class="sh"><h2 data-split>Popular right now</h2><div class="tabs" role="tablist" id="htabs">${TABS.map(([k, t], i) => `<button role="tab" data-t="${k}" class="${i ? '' : 'on'}" aria-selected="${!i}">${t}</button>`).join('')}</div></div>
+   <div class="grid g4" id="hgrid">${tabGrid('best')}</div></div></section>
 
-  <div class="marq" aria-hidden="true"><div class="t">${[0, 1].map(() => `<span>Monstera <img src="img/p1.jpg" alt=""> <i>Calathea</i> <img src="img/p22.jpg" alt=""> Orchids <img src="img/p26.jpg" alt=""> <i>Succulents</i> <img src="img/p25.jpg" alt=""></span>`).join('')}</div></div>
+  <section class="sec"><div class="wrap"><div class="sh"><div><h2 data-split>Shop by room</h2><p class="muted">Each set is matched to the light that room usually gets.</p></div></div>
+   <div class="rooms" data-stagger>${[[29, 'Living room', 'Bright, 2,000–8,000 lux', 2], [30, 'Bedroom', 'Low, 500–3,000 lux', 0], [28, 'Home office', 'Medium, 1,000–5,000 lux', 1]].map(([im, n, l, lv]) => `<button class="room" onclick="VG.shopLight(${lv})"><img src="img/p${im}.jpg" alt="${n} with plants" loading="lazy"><div><div><span>${l}</span><h3>${n}</h3></div><span class="rc">${byLight(lv)} plants →</span></div></button>`).join('')}</div></div></section>
 
-  <section class="sec"><div class="wrap"><div class="sh"><h2 data-split>Shop by room</h2><p class="muted" style="max-width:340px">Each set is matched to the light that room usually gets.</p></div>
-   <div class="rooms" data-stagger>${[[29, 'Living room', '2,000–8,000 lux', 2], [30, 'Bedroom', '500–3,000 lux', 0], [28, 'Home office', '1,000–5,000 lux', 1]].map(([im, n, l, lv]) => `<button class="room" onclick="VG.shopLight(${lv})"><img src="img/p${im}.jpg" alt="${n} with plants" loading="lazy"><div><div><div class="mono" style="opacity:.75">${l}</div><h3>${n}</h3></div><span class="mono">${byLight(lv)} plants →</span></div></button>`).join('')}</div></div></section>
-
-  <section class="hz" id="hz"><div class="track" id="track"><div class="head"><div class="lab light">On the bench this week</div><h2 style="margin:20px 0">Top <b>rated</b></h2><p style="opacity:.65;max-width:340px">The plants with the highest ratings and steady stock. Keep scrolling to move along the bench.</p></div>
-   ${bench.map(p => `<button class="slide" onclick="VG.go('#product-${p.id}')"><div class="ph"><img src="${esc(img(p))}" alt="${esc(p.name)}" loading="lazy"></div><div class="r"><h3>${esc(p.name)}</h3><span class="mono num">${inr(p.price)}</span></div><div class="latin">${esc(p.latin)} · ★ ${p.rating}</div></button>`).join('')}
-   <div class="head"><a class="btn l" href="#shop">See all ${S.products.length} plants <span class="ar">→</span></a></div></div></section>
-
-  <section class="sec"><div class="wrap"><div class="sh"><h2 data-split>How it reaches you</h2></div>
-   <div class="steps" data-stagger>${[[15, '01', 'Grown under glass', 'Eight weeks in our greenhouse at 24–28 °C, so roots fill the pot before it moves.'], [5, '02', 'Packed to travel', 'Ventilated, plastic-free crate. Dispatched within 24 hours of your order.'], [28, '03', 'Guaranteed for 15 days', 'If it arrives damaged or declines, send a photo and we replace it.']].map(([im, n, t, d]) => `<div class="step"><div class="ph"><img src="img/p${im}.jpg" alt="" loading="lazy"></div><div><div class="lab">Step ${n}</div><h3>${t}</h3><p class="muted">${d}</p></div></div>`).join('')}</div></div></section>
-
-  <section class="sec" id="finderSec" style="padding-top:0"><div class="wrap"><div class="finder" data-reveal-box>
-   <div class="q"><div class="lab">Plant finder</div><h2>Tell us about your space.</h2>
-    <div><div class="lab" style="margin-bottom:10px">Light near the spot</div><div class="seg" data-k="light">${LIGHT.map((t, i) => `<button class="${i == FQ.light ? 'on' : ''}" data-v="${i}">${t}</button>`).join('')}</div></div>
-    <div><div class="lab" style="margin-bottom:10px">Pets at home</div><div class="seg" data-k="pet"><button data-v="0" class="${FQ.pet ? '' : 'on'}">No pets</button><button data-v="1" class="${FQ.pet ? 'on' : ''}">Cats or dogs</button></div></div>
-    <div><div class="lab" style="margin-bottom:10px">Time for care</div><div class="seg" data-k="care">${['Forgetful', 'Weekly routine', 'Plant parent'].map((t, i) => `<button data-v="${i}" class="${i == FQ.care ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+  <section class="sec" id="finderSec" style="padding-top:0"><div class="wrap"><div class="finder">
+   <div class="q"><p class="kick">Plant finder</p><h2>Tell us about your space and we'll pick the plant.</h2>
+    <div><p class="ql">${ic('sun', 16)}Light near the spot</p><div class="seg" data-k="light">${LIGHT.map((t, i) => `<button class="${i == FQ.light ? 'on' : ''}" data-v="${i}">${t}</button>`).join('')}</div></div>
+    <div><p class="ql">${ic('paw', 16)}Pets at home</p><div class="seg" data-k="pet"><button data-v="0" class="${FQ.pet ? '' : 'on'}">No pets</button><button data-v="1" class="${FQ.pet ? 'on' : ''}">Cats or dogs</button></div></div>
+    <div><p class="ql">${ic('drop', 16)}Time for care</p><div class="seg" data-k="care">${['Forgetful', 'Weekly routine', 'Plant parent'].map((t, i) => `<button data-v="${i}" class="${i == FQ.care ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <p class="muted" style="font-size:14px" id="fwhy"></p></div>
    <div class="res" id="fres"></div></div></div></section>
 
-  <section class="sec" style="padding-top:0"><div class="wrap"><div class="sh"><h2 data-split>New on the shelf</h2><a class="btn s sm" href="#shop">Shop all <span class="ar">→</span></a></div>
-   <div class="grid" data-stagger>${[...S.products].sort((a, b) => b.id - a.id).slice(0, 4).map(card).join('')}</div></div></section>
+  <section class="sec" style="padding-top:0"><div class="wrap"><div class="sh"><h2 data-split>From our greenhouse to your door</h2></div>
+   <div class="steps" data-stagger>${[[15, 'home', 'Grown under glass', 'Eight weeks at 24–28 °C and 70% humidity, so roots fill the pot before it moves.'], [5, 'box', 'Packed to travel', 'Soil is wrapped and the pot is braced in a ventilated, plastic-free crate. Dispatched within 24 hours.'], [28, 'shield', 'Guaranteed for 15 days', 'If it arrives damaged or starts to decline, send us a photo and we send a replacement.']].map(([im, k, t, d]) => `<div class="step"><div class="ph"><img src="img/p${im}.jpg" alt="" loading="lazy"></div><div><span class="ic">${ic(k, 20)}</span><h3>${t}</h3><p class="muted">${d}</p></div></div>`).join('')}</div></div></section>
 
-  <section style="position:relative;height:min(80vh,760px);min-height:520px;overflow:hidden;color:var(--on-deep);background:var(--deep)" id="cta"><div style="position:absolute;inset:-12% 0" id="ctabg"><img src="img/p29.jpg" alt="" style="filter:brightness(.36)" loading="lazy"></div>
-   <div class="wrap" style="position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;gap:26px">
-   <div class="lab light">${esc(BRAND)} for business</div><h2 style="font-size:clamp(46px,8vw,124px);font-weight:300;max-width:1000px" data-split>Offices that <b style="font-weight:700">breathe.</b></h2>
-   <p style="max-width:480px;opacity:.8">Plant design, installation and monthly care visits for teams of 20 to 2,000 people.</p>
-   <div><button class="btn l" onclick="VG.biz()">Request a proposal <span class="ar">→</span></button></div></div></section>
+  <section class="biz"><div class="biz-ph"><img src="img/p28.jpg" alt="Plants in an office" loading="lazy"></div><div class="biz-tx"><p class="kick">${esc(BRAND)} for business</p><h2>Plants for offices, maintained by our team.</h2><p>Plant design, installation and monthly care visits for teams of 20 to 2,000 people. We swap any plant that stops looking its best.</p><button class="btn l" onclick="VG.biz()">Request a proposal <span class="ar">→</span></button></div></section>
   ${foot()}`;
 }
 const FQ = { light: 1, pet: 0, care: 0 };
@@ -430,78 +446,76 @@ function finder() {
   const sc = S.products.filter(p => p.stock > 0).map(p => { let s = p.light_level == FQ.light ? 3 : Math.abs(p.light_level - FQ.light) == 1 ? 1 : -1; if (FQ.pet && !p.pet_safe) s -= 10; s += p.care_level <= FQ.care ? 2 : -2; return { p, s }; }).sort((a, b) => b.s - a.s || b.p.rating - a.p.rating);
   const top = sc[0].p, pct = Math.max(55, Math.min(98, 68 + sc[0].s * 5));
   $('#fwhy').textContent = `Also suits you: ${sc.slice(1, 3).map(x => x.p.name).join(' and ')}.`;
-  const html = `<img src="${esc(img(top))}" alt="${esc(top.name)}"><div class="lbl"><div><div class="match">${pct}% match · ${top.pet_safe ? 'pet safe' : 'keep from pets'}</div><h3 style="font-size:28px;font-weight:600">${esc(top.name)}</h3><div class="latin">${esc(top.latin)} · ${esc(top.lux)} lux · ${top.water_ml} ml/week</div></div><a class="btn p sm" href="#product-${top.id}">View plant →</a></div>`;
-  if (anim && r.innerHTML) gsap.to(r.children, { opacity: 0, duration: .25, onComplete: () => { r.innerHTML = html; gsap.from(r.querySelector('img'), { scale: 1.08, opacity: 0, duration: .9, ease: EASE }); gsap.from(r.querySelector('.lbl'), { y: 24, opacity: 0, duration: .7, delay: .1, ease: EASE }); } });
-  else r.innerHTML = html;
+  r.classList.add('swap');
+  setTimeout(() => { r.innerHTML = `<img src="${esc(img(top))}" alt="${esc(top.name)}"><div class="lbl"><div><div class="match">${pct}% match · ${top.pet_safe ? 'pet safe' : 'keep away from pets'}</div><h3>${esc(top.name)}</h3><div class="latin">${esc(top.latin)} · ${esc(top.lux)} lux · ${top.water_ml} ml a week</div></div><a class="btn p sm" href="#product-${top.id}">View plant →</a></div>`; r.classList.remove('swap'); }, r.innerHTML ? 160 : 0);
 }
-const F = { q: '', c: 'All', light: -1, max: 1500, sort: 'pop' };
+const F = { q: '', c: 'All', light: -1, max: 1500, sort: 'pop', pet: false, stock: false };
 function shop() {
   const cats = ['All', ...new Set(S.products.map(p => p.category))];
-  const ready = S.products.filter(p => p.stock > 0).length, trio = featured().slice(0, 3);
-  return `<section class="xb" id="xb">
-   <div class="hx-bg" id="xbg"><img src="img/p16.jpg" alt="" fetchpriority="high"><i class="hx-glow"></i><i class="hx-grid"></i><span class="motes" aria-hidden="true">${MOTES(10)}</span></div>
-   <div class="wrap xb-in">
-    <div class="xb-copy">
-     <div class="hx-eye" data-fade><span class="live"></span>${ready} plants ready to ship · Dispatched in 24h</div>
-     <h1 class="xb-h" data-split>The greenhouse <em>shop.</em></h1>
-     <p class="hx-p" data-fade>Every plant here has spent eight weeks under glass. Filter by light, pets or price, and see your delivery date before you buy.</p>
-     <label class="xb-search" data-fade><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fq" type="search" placeholder="Search by name or Latin name" value="${esc(F.q)}" aria-label="Search plants" autocomplete="off"></label>
-    </div>
-    ${trio.length ? `<div class="xb-trio" aria-label="Top rated plants">${trio.map((p, k) => `<a class="xb-a" href="#product-${p.id}" style="--k:${k}"><span class="xb-ph"><img src="${esc(img(p))}" alt="${esc(p.name)}"><span class="arch-frame" aria-hidden="true"></span></span><span class="xb-tag"><b>${esc(p.name)}</b><span class="mono">${inr(p.price)} · ★ ${p.rating}</span></span></a>`).join('')}</div>` : ''}
-   </div>
-   <div class="wrap hx-rail"><span class="lab light">Category</span><div class="hx-cats" id="fcat">${cats.map(c => `<button class="fc ${F.c == c ? 'on' : ''}" data-c="${esc(c)}"><span>${esc(c)}</span><sup>${c == 'All' ? S.products.length : S.products.filter(p => p.category == c).length}</sup></button>`).join('')}</div><span class="mono xb-free">Free delivery over ${inr(FREE_MIN)}</span></div>
-  </section>
-  <div class="wrap shop"><aside class="filters"><div class="lab" style="color:var(--ink)">Refine</div>
-   <h4 class="lab">Light</h4><div class="fl" id="flight">${['Any', ...LIGHT].map((t, i) => `<button class="fc ${F.light == i - 1 ? 'on' : ''}" data-l="${i - 1}"><span>${t}</span></button>`).join('')}</div>
-   <h4 class="lab">Max price · <span id="mx" class="num">${inr(F.max)}</span></h4><input id="fmx" type="range" min="200" max="1500" step="50" value="${F.max}" aria-label="Maximum price">
-   <h4 class="lab">Sort</h4><select id="fs">${[['pop', 'Most popular'], ['lo', 'Price: low to high'], ['hi', 'Price: high to low'], ['r', 'Top rated'], ['new', 'Newest']].map(([v, t]) => `<option value="${v}" ${F.sort == v ? 'selected' : ''}>${t}</option>`).join('')}</select>
-  </aside><div style="min-width:0"><div class="ph-row mono muted" style="margin-bottom:24px"><span id="cnt"></span><button class="linkish" onclick="document.getElementById('xb').scrollIntoView({behavior:'smooth'})">Back to search</button></div><div class="grid" id="list">${skCards(6)}</div></div></div>${foot()}`;
+  const first = c => S.products.find(p => p.category === c);
+  return `<div class="plp">
+   <div class="wrap plp-head"><nav class="crumb" aria-label="Breadcrumb"><a href="#home">Home</a><span>/</span><span>Shop</span></nav>
+    <div class="plp-t"><div><h1 id="ptitle">${F.c === 'All' ? 'All plants' : esc(F.c)}</h1><p class="muted">Greenhouse-grown and ready to ship. Free delivery over ${inr(FREE_MIN)}.</p></div>
+     <label class="sbar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fq" type="search" placeholder="Search plants by name or Latin name" value="${esc(F.q)}" aria-label="Search plants" autocomplete="off"></label></div>
+    <div class="ctabs" id="fcat">${cats.map(c => `<button class="fc ${F.c == c ? 'on' : ''}" data-c="${esc(c)}"><span class="ci">${c === 'All' ? MARK(26, 'cm') : `<img src="${esc(img(first(c)))}" alt="" loading="lazy">`}</span><span>${esc(c)}</span></button>`).join('')}</div></div>
+   <div class="wrap shop"><aside class="filters" aria-label="Filters"><div class="fh"><b>Filters</b><button class="lnk" id="fclr">Clear all</button></div>
+    <fieldset><legend>Light</legend><div class="fl" id="flight">${['Any light', ...LIGHT].map((t, i) => `<button class="fc ${F.light == i - 1 ? 'on' : ''}" data-l="${i - 1}"><span>${t}</span></button>`).join('')}</div></fieldset>
+    <fieldset><legend>Price</legend><div class="rng"><span>Up to</span><b id="mx" class="num">${inr(F.max)}</b></div><input id="fmx" type="range" min="200" max="1500" step="50" value="${F.max}" aria-label="Maximum price"></fieldset>
+    <fieldset><legend>Show only</legend><label class="check"><input type="checkbox" id="fpet" ${F.pet ? 'checked' : ''}> Pet safe</label><label class="check"><input type="checkbox" id="fstock" ${F.stock ? 'checked' : ''}> In stock</label></fieldset>
+   </aside><div style="min-width:0"><div class="tbar"><span id="cnt" class="muted"></span><label class="srt">Sort by <select id="fs">${[['pop', 'Most popular'], ['lo', 'Price: low to high'], ['hi', 'Price: high to low'], ['r', 'Top rated'], ['new', 'Newest']].map(([v, t]) => `<option value="${v}" ${F.sort == v ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div><div class="grid" id="list">${skCards(6)}</div></div></div></div>${foot()}`;
 }
 function list(first) {
   const el = $('#list'); if (!el) return;
   const q = F.q.toLowerCase();
-  let l = S.products.filter(p => (p.name + ' ' + p.latin + ' ' + p.category).toLowerCase().includes(q) && (F.c == 'All' || p.category == F.c) && (F.light < 0 || p.light_level == F.light) && p.price <= F.max);
+  const l = S.products.filter(p => (p.name + ' ' + p.latin + ' ' + p.category).toLowerCase().includes(q) && (F.c == 'All' || p.category == F.c) && (F.light < 0 || p.light_level == F.light) && p.price <= F.max && (!F.pet || p.pet_safe) && (!F.stock || p.stock > 0));
   l.sort((a, b) => F.sort == 'lo' ? a.price - b.price : F.sort == 'hi' ? b.price - a.price : F.sort == 'r' ? b.rating - a.rating : F.sort == 'new' ? b.id - a.id : (b.stock > 0) - (a.stock > 0) || b.rating * 100 + b.stock - (a.rating * 100 + a.stock));
-  const state = !first && anim && window.Flip && el.querySelector('.card') ? Flip.getState('#list .card') : null;
-  el.innerHTML = l.length ? l.map(card).join('') : '<div class="empty">No plants match these filters. Try a higher price limit or another category.</div>';
-  $('#cnt').textContent = `${l.length} of ${S.products.length} plants`;
-  if (state) Flip.from(state, { targets: '#list .card', duration: .7, ease: 'power3.inOut', stagger: .02, absolute: true, onEnter: e => gsap.fromTo(e, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .7, ease: EASE }), onLeave: e => gsap.to(e, { opacity: 0, duration: .3 }) });
-  else if (anim) gsap.from(el.children, { y: 40, opacity: 0, duration: .9, stagger: .05, ease: EASE });
+  const render = () => {
+  el.innerHTML = l.length ? l.map(card).join('') : '<div class="empty"><b>No plants match these filters.</b><br>Try a higher price limit, another category or <button class="lnk" onclick="document.getElementById(\'fclr\').click()">clear all filters</button>.</div>';
+  [...el.children].forEach(c => { const id = c.querySelector('.hrt')?.dataset.p; if (id) c.style.viewTransitionName = 'c' + id; });
+  $('#cnt').textContent = `Showing ${l.length} of ${S.products.length} plants`;
+  if ($('#ptitle')) $('#ptitle').textContent = F.c === 'All' ? 'All plants' : F.c;
+  };
+  if (first) { render(); stagger(el.children, { opacity: 0, transform: 'translateY(30px)' }, 45, 650); } else glide(render);
 }
 let O = {};
 function product(id) {
   const p = P(id);
-  if (!p) return `<div class="gate"><div><div class="lab">Not found</div><h1>That plant isn't in the shop.</h1><p class="muted">It may have been archived or the link is wrong.</p><a class="btn p" href="#shop">Browse plants</a></div></div>`;
+  if (!p) return `<div class="gate"><div><p class="kick">Not found</p><h1>That plant isn't in the shop.</h1><p class="muted">It may have been archived or the link is wrong.</p><a class="btn p" href="#shop">Browse plants</a></div></div>`;
   const al = [img(p), ...(p.gallery || [])].filter((v, i, a) => v && a.indexOf(v) == i).slice(0, 4);
   O = { pid: p.id, size: 0, pot: 0, qty: 1, al };
   const related = [...S.products.filter(x => x.id != p.id && x.category == p.category), ...S.products.filter(x => x.id != p.id && x.category != p.category)].slice(0, 4);
-  return `<section class="px" id="px">
-  <div class="hx-bg" id="pxbg"><img src="img/p21.jpg" alt=""><i class="hx-glow"></i><i class="hx-grid"></i><span class="motes" aria-hidden="true">${MOTES(10)}</span></div>
-  <div class="wrap"><div class="pd">
-   <div class="px-stage" id="pstage"><div class="gal">${al.length > 1 ? `<div class="thumbs">${al.map((u, i) => `<button class="${i ? '' : 'on'}" aria-label="Photo ${i + 1}" data-i="${i}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : '<div></div>'}
-    <div class="px-arch" id="mph"><img id="mimg" src="${esc(al[0])}" alt="${esc(p.name)}"><span class="arch-frame thin" aria-hidden="true"></span><span class="arch-shine"></span></div></div>
-    ${SEAL('psealp')}
-    <div class="hfc px-c1"><span class="lab">${esc(p.tag || 'Customer rating')}</span><b>★ ${p.rating}</b><span class="mono">${p.pet_safe ? 'Pet safe' : 'Keep from pets'} · ${CARE[p.care_level]} care</span></div>
-    <div class="hfc px-c2"><span class="apin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></span><span><span class="lab">15-day guarantee</span><b>Grown 8 weeks under glass</b></span></div>
+  const st = p.stock < 1 ? ['bad', 'Sold out'] : p.stock < 20 ? ['warn', `Only ${p.stock} left`] : ['ok', 'In stock, ships in 24 hours'];
+  const when = eta(S.loc?.pincode);
+  return `<div class="pdp"><div class="wrap">
+   <nav class="crumb" aria-label="Breadcrumb"><a href="#home">Home</a><span>/</span><a href="#shop">Shop</a><span>/</span><a href="#shop" onclick="VG.shopCat('${esc(p.category)}');return false">${esc(p.category)}</a><span>/</span><span>${esc(p.name)}</span></nav>
+   <div class="pd">
+    <div class="gal">${al.length > 1 ? `<div class="thumbs">${al.map((u, i) => `<button class="${i ? '' : 'on'}" aria-label="Photo ${i + 1}" data-i="${i}"><img src="${esc(u)}" alt=""></button>`).join('')}</div>` : '<div></div>'}
+     <div class="main-ph" id="mph">${off(p) ? `<span class="tg">${off(p)}% off</span>` : ''}<img id="mimg" src="${esc(al[0])}" alt="${esc(p.name)}"></div></div>
+    <div class="buy">
+     ${p.tag ? `<span class="tg soft">${esc(p.tag)}</span>` : ''}
+     <h1 data-split>${esc(p.name)}</h1>
+     <div class="latin">${esc(p.latin)} · ${esc(p.category)}</div>
+     <div class="rrow">${stars(p.rating)}<b>${p.rating}</b><span class="dot">·</span><span class="${st[0]}c">● ${st[1]}</span></div>
+     <div class="price"><b id="pp" class="num">${inr(p.price)}</b><s id="pm" class="num">${inr(p.mrp)}</s><span class="off" id="po"></span></div>
+     <p class="tax">Inclusive of all taxes. ${p.price >= FREE_MIN ? 'Free delivery.' : `Free delivery over ${inr(FREE_MIN)}.`}</p>
+     <p class="desc">${esc(p.description)}</p>
+     <div class="opt"><p class="ol">Size</p><div class="chips" id="sz"></div></div>
+     <div class="opt"><p class="ol">Planter: <b id="pn"></b></p><div class="pots" id="pt"></div></div>
+     <div class="addrow"><div class="qty"><button aria-label="Fewer" id="qm">−</button><span id="q">1</span><button aria-label="More" id="qp">+</button></div>
+      <button class="btn a" id="addB" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'Sold out' : 'Add to cart'}</button>
+      <button class="btn s hrt ${S.wish.has(p.id) ? 'on' : ''}" data-p="${p.id}" aria-label="Save ${esc(p.name)}" onclick="VG.wish(${p.id},this)">${icon.heart(S.wish.has(p.id))}</button></div>
+     <div class="dbox"><span class="pin">${ic('truck', 20)}</span><div>${S.loc?.pincode && when ? `Delivering to <b>${esc(S.loc.area || S.loc.city || '')} ${esc(S.loc.pincode)}</b><br><span class="muted">Arrives by <b>${when}</b> · cash on delivery available</span>` : '<b>Check delivery date</b><br><span class="muted">Add your pincode and exact address for the courier.</span>'}</div><button class="lnk" onclick="VG.loc()">${S.loc?.pincode ? 'Change' : 'Add pincode'}</button></div>
+     <ul class="perks">${[['shield', '15-day replacement guarantee'], ['cash', 'Cash on delivery'], ['box', 'Plastic-free packaging']].map(([k, t]) => `<li>${ic(k, 18)}${t}</li>`).join('')}</ul>
+    </div>
    </div>
-   <div style="min-width:0" class="px-info"><div class="lab" data-fade><a href="#shop">Shop</a> / ${esc(p.category)} / SKU ${PREFIX}${String(p.id).padStart(4, '0')}</div>
-   <h1 style="margin-top:16px" data-split>${esc(p.name)}</h1>
-   <div class="latin" style="font-size:22px;margin-top:6px" data-fade>${esc(p.latin)}</div>
-   <div data-fade style="margin-top:14px;font-size:14px;display:flex;gap:14px;flex-wrap:wrap"><span><span style="color:var(--bloom)">★</span> ${p.rating} rating</span><span class="mono" style="color:${p.stock < 1 ? 'var(--bad)' : p.stock < 20 ? 'var(--warn)' : 'var(--ok)'}">● ${p.stock < 1 ? 'Sold out' : p.stock < 20 ? 'Only ' + p.stock + ' left' : 'In stock · ships in 24h'}</span></div>
-   <div class="price" data-fade><b id="pp" class="num">${inr(p.price)}</b><s id="pm" class="num">${inr(p.mrp)}</s><span class="off" id="po"></span></div>
-   <p class="muted" style="max-width:56ch" data-fade>${esc(p.description)}</p>
-   <div class="opt" data-fade><div class="lab">Size</div><div class="chips" id="sz"></div></div>
-   <div class="opt" data-fade><div class="lab">Planter · <span id="pn" style="color:var(--ink);letter-spacing:0;text-transform:none;font-family:var(--f-body);font-size:14px"></span></div><div style="display:flex;gap:12px" id="pt"></div></div>
-   <div style="display:flex;gap:10px;margin-top:28px;flex-wrap:wrap" data-fade><div class="qty"><button aria-label="Fewer" id="qm">−</button><span id="q">1</span><button aria-label="More" id="qp">+</button></div>
-    <button class="btn p" style="flex:1;min-width:200px" id="addB" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'Sold out' : 'Add to cart <span class="ar">→</span>'}</button>
-    <button class="btn s hrt ${S.wish.has(p.id) ? 'on' : ''}" data-p="${p.id}" style="width:50px;padding:0" aria-label="Save" onclick="VG.wish(${p.id},this)">${icon.heart(S.wish.has(p.id))}</button></div>
-   <div class="note locmap" data-fade><span class="pin">${icon.pin}</span><div style="flex:1">${S.loc?.pincode && eta(S.loc.pincode) ? `Delivering to <b>${esc(S.loc.city || S.loc.pincode)} ${esc(S.loc.pincode)}</b> · arrives by <b>${eta(S.loc.pincode)}</b>` : 'Set your location to see the delivery date.'}</div><button class="linkish" onclick="VG.loc()">${S.loc ? 'Change' : 'Set location'}</button></div>
-  </div></div></div></section>
-  <div class="wrap"><section class="pcare"><div class="sh"><h2 data-split>Care profile</h2><p class="muted" style="max-width:360px">What ${esc(p.name)} needs to keep growing after it reaches you.</p></div><div class="pcare-g">
-   <div class="specs" data-stagger>${[['Light', p.lux + ' lux', [30, 60, 90][p.light_level]], ['Water', p.water_ml + ' ml / wk', Math.min(95, p.water_ml / 6)], ['Care', CARE[p.care_level], [30, 60, 90][p.care_level]], ['Pets', p.pet_safe ? 'Pet safe' : 'Keep away', p.pet_safe ? 95 : 20]].map(([a, t, w]) => `<div><div class="lab">${a}</div><b>${esc(t)}</b><div class="gauge"><i data-w="${w}%"></i></div></div>`).join('')}</div>
-   <div class="acc"><details open><summary>In the box</summary><p>One ${esc(p.name)} in your chosen size and planter, potted in organic coco-peat mix, plus a printed care card.</p></details><details><summary>Delivery and returns</summary><p>Dispatched within 24 hours in a ventilated, plastic-free crate. Arrives in 3–7 days. If it arrives damaged, send a photo within 15 days for a free replacement.</p></details><details><summary>Care guide</summary><p>Water ${p.water_ml} ml when the top 3 cm of soil is dry. Keep it in ${esc(p.lux)} lux, roughly ${['a few metres from a window', 'near a bright window with filtered sun', 'beside a south or west window'][p.light_level]}. Feed every six weeks from March to September.</p></details></div>
-  </div></section>
-  <section style="padding-block:30px 120px"><div class="sh"><h2 data-split>Pairs well with</h2></div><div class="grid" data-stagger>${related.map(card).join('')}</div></section></div>${foot()}`;
+
+   <section class="pcare"><div class="pcare-g">
+    <div><h2 data-split>Care at a glance</h2><div class="meters">${[['sun', 'Light', `${LIGHT[p.light_level]} · ${p.lux} lux`, [33, 66, 100][p.light_level]], ['drop', 'Water', `${p.water_ml} ml a week`, Math.min(100, Math.round(p.water_ml / 6))], ['hand', 'Care level', CARE[p.care_level], [33, 66, 100][p.care_level]], ['paw', 'Pets', p.pet_safe ? 'Safe for cats and dogs' : 'Keep out of reach of pets', p.pet_safe ? 100 : 15]].map(([k, a, t, w]) => `<div class="mt"><span class="ic">${ic(k, 18)}</span><div><p><b>${a}</b><span>${esc(t)}</span></p><div class="gauge"><i data-w="${w}%"></i></div></div></div>`).join('')}</div></div>
+    <div class="acc"><details open><summary>In the box</summary><p>One ${esc(p.name)} in your chosen size and planter, potted in organic coco-peat mix, plus a printed care card.</p></details><details><summary>Delivery and returns</summary><p>Dispatched within 24 hours in a ventilated, plastic-free crate. Arrives in 3–7 days. If it arrives damaged, send a photo within 15 days for a free replacement.</p></details><details><summary>Care guide</summary><p>Water ${p.water_ml} ml when the top 3 cm of soil is dry. Keep it in ${esc(p.lux)} lux, roughly ${['a few metres from a window', 'near a bright window with filtered sun', 'beside a south or west window'][p.light_level]}. Feed every six weeks from March to September.</p></details></div>
+   </div></section>
+   <section class="rel"><div class="sh"><h2 data-split>You may also like</h2><a class="lnk" href="#shop">View all →</a></div><div class="grid g4">${related.map(card).join('')}</div></section></div>
+   <div class="buybar" id="buybar" aria-hidden="true"><div><span>${esc(p.name)}</span><b id="bbp" class="num">${inr(p.price)}</b></div><button class="btn a" id="bbAdd" ${p.stock < 1 ? 'disabled' : ''}>${p.stock < 1 ? 'Sold out' : 'Add to cart'}</button></div>
+  </div>${foot()}`;
 }
 function opt() {
   const p = P(O.pid); if (!p) return;
@@ -509,11 +523,12 @@ function opt() {
   $('#sz').innerHTML = SIZES.map((s, i) => `<button class="chip ${i == O.size ? 'on' : ''}" data-i="${i}">${s.n}<small>${s.d}${s.x ? ' · +' + inr(s.x) : ''}</small></button>`).join('');
   $('#pt').innerHTML = POTS.map((t, i) => `<button class="pot ${i == O.pot ? 'on' : ''}" style="background:${t.c}" title="${t.n}" aria-label="${t.n}" data-i="${i}"></button>`).join('');
   $('#pn').textContent = POTS[O.pot].n + (POTS[O.pot].x ? ' (+' + inr(POTS[O.pot].x) + ')' : '');
-  tween($('#pp'), pr); $('#pm').textContent = inr(m); $('#po').textContent = Math.round((1 - pr / m) * 100) + '% OFF'; $('#q').textContent = O.qty;
+  tween($('#pp'), pr); $('#pm').textContent = inr(m); $('#po').textContent = 'Save ' + Math.round((1 - pr / m) * 100) + '%'; $('#q').textContent = O.qty;
+  if ($('#bbp')) $('#bbp').textContent = inr(pr);
   $$('#sz .chip').forEach(b => b.onclick = () => { O.size = +b.dataset.i; opt(); });
   $$('#pt .pot').forEach(b => b.onclick = () => { O.pot = +b.dataset.i; opt(); });
 }
-function tween(el, to) { if (!el) return; const from = +(el.dataset.v || to); el.dataset.v = to; if (!anim || from === to) { el.textContent = inr(to); return; } const o = { v: from }; gsap.to(o, { v: to, duration: .7, ease: 'power3.out', onUpdate: () => el.textContent = inr(o.v) }); }
+function tween(el, to) { if (!el) return; const from = +(el.dataset.v || to); el.dataset.v = to; if (!MO || from === to) { el.textContent = inr(to); return; } const t0 = performance.now(), f = t => { const k = Math.min(1, (t - t0) / 650); el.textContent = inr(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); pop(el, 1.06); }
 
 /* ------------------------------------------------------------ views: account */
 const track = st => { if (st === 'Cancelled') return '<div class="note" style="margin-top:14px">This order was cancelled. Any payment is refunded within 5–7 working days.</div>'; const s = { Processing: 1, Packed: 2, Shipped: 3, Delivered: 4 }[st] || 1; return `<div class="timeline"><div class="fill" data-w="${(s - 1) / 3 * 75}%"></div>${['Ordered', 'Packed', 'Shipped', 'Delivered'].map((t, i) => `<div class="tl ${i < s ? 'on' : ''} ${i == s - 1 && s < 4 ? 'cur' : ''}"><i>${i < s ? '✓' : i + 1}</i>${t}</div>`).join('')}</div>`; };
@@ -570,7 +585,7 @@ async function mountAdmin(tab) {
 async function onOrderEvent(ev, tab) {
   const o = ev.new; if (!o) return;
   if (ev.eventType === 'INSERT') toast(`New order ${esc(o.code)} · ${inr(o.total)}`);
-  const f = $('#feed'); if (f) { f.querySelector('.muted.empty')?.remove(); const d = document.createElement('div'); d.innerHTML = `<span>${ev.eventType === 'INSERT' ? 'New order' : 'Updated'} <b class="mono">${esc(o.code)}</b> · ${esc(o.city || '')} · ${esc(o.status)}</span><span class="mono muted">now</span>`; f.prepend(d); if (anim) gsap.from(d, { height: 0, opacity: 0, paddingBlock: 0, duration: .6, ease: EASE }); while (f.children.length > 6) f.lastChild.remove(); }
+  const f = $('#feed'); if (f) { f.querySelector('.muted.empty')?.remove(); const d = document.createElement('div'); d.innerHTML = `<span>${ev.eventType === 'INSERT' ? 'New order' : 'Updated'} <b class="mono">${esc(o.code)}</b> · ${esc(o.city || '')} · ${esc(o.status)}</span><span class="mono muted">now</span>`; f.prepend(d); stagger([d], { opacity: 0, transform: 'translateY(-10px)' }, 0, 600); while (f.children.length > 6) f.lastChild.remove(); }
   if (tab === 'orders' && ev.eventType === 'INSERT') { A.orders = await API.listOrders(); renderOrders(o.id); }
 }
 function monthKey(d) { const x = new Date(d); return x.getFullYear() * 12 + x.getMonth(); }
@@ -713,7 +728,7 @@ function searchRun() {
   const q = $('#sq').value.trim().toLowerCase();
   const k = !q ? [...S.products].sort((a, b) => b.rating - a.rating) : q.includes('pet') ? S.products.filter(p => p.pet_safe) : q.includes('low care') || q.includes('easy') ? S.products.filter(p => p.care_level == 0) : S.products.filter(p => (p.name + ' ' + p.latin + ' ' + p.category).toLowerCase().includes(q));
   $('#sres').innerHTML = k.length ? k.slice(0, 10).map(p => `<a href="#product-${p.id}"><div class="ph"><img src="${esc(img(p))}" alt="" loading="lazy"></div><b>${esc(p.name)}</b><small class="latin" style="color:rgba(233,239,234,.6)">${esc(p.latin)} · ${inr(p.price)}</small></a>`).join('') : `<p class="mono" style="opacity:.6">No plant matches “${esc(q)}”. Try a Latin name or a category like succulents.</p>`;
-  if (anim) gsap.from('#sres>*', { y: 24, opacity: 0, stagger: .03, duration: .6, ease: EASE });
+  stagger($$('#sres>*'), { opacity: 0, transform: 'translateY(20px)' }, 30, 520);
 }
 
 /* ------------------------------------------------------------ motion */
@@ -724,82 +739,84 @@ function killMotion() {
   S.charts.forEach(c => c.destroy()); S.charts = [];
   if (S.unsub) { S.unsub(); S.unsub = null; }
 }
-/* library-free motion: elements fade/slide in once, when they scroll into view */
+/* ------------------------------------------------------------ motion (native browser APIs, no libraries)
+   - View Transitions: page changes, the card photo that grows into the product photo, and cards that glide when filters change
+   - CSS scroll-driven animations (animation-timeline): reveals, parallax, header and progress bar; IntersectionObserver fallback
+   - Web Animations API: fly-to-cart, counters, staggers, pops
+   Everything is skipped under prefers-reduced-motion. */
+const MO = !reduce;
+const SDA = MO && !!(window.CSS && CSS.supports('animation-timeline: view()'));
+document.documentElement.classList.toggle('sda', SDA);
+const EZ = 'cubic-bezier(.2,.8,.2,1)';
+const canVT = () => MO && !!document.startViewTransition;
+let lastCardImg = null, vtList = 0;
+document.addEventListener('pointerdown', e => { lastCardImg = e.target.closest?.('.card')?.querySelector('.b1') || null; }, true);
+if (MO) document.addEventListener('pointermove', e => { const b = e.target.closest?.('.btn'); if (!b) return; const r = b.getBoundingClientRect(); b.style.setProperty('--mx', e.clientX - r.left + 'px'); b.style.setProperty('--my', e.clientY - r.top + 'px'); }, { passive: true });
+document.addEventListener('keydown', e => { if (e.key === 'Enter') lastCardImg = e.target.closest?.('.card')?.querySelector('.b1') || null; }, true);
+function countUp(el) {
+  const to = +el.dataset.n, money = el.hasAttribute('data-inr'), fmt = v => money ? inr(v) : Math.round(v).toLocaleString('en-IN');
+  if (!MO) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(), d = 1400, f = t => { const k = Math.min(1, (t - t0) / d); el.textContent = fmt(to * (1 - (1 - k) ** 4)); if (k < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+function splitWords(h) { if (!MO || !h || h.dataset.sw) return; h.dataset.sw = 1; h.innerHTML = h.textContent.trim().split(/\s+/).map((w, i) => `<span class="sw"><span style="--i:${i}">${esc(w)}</span></span>`).join(' '); }
+function stagger(els, from = { opacity: 0, transform: 'translateY(18px)' }, gap = 55, dur = 560) { if (!MO) return; [...els].forEach((el, i) => el.animate([from, { opacity: 1, transform: 'none' }], { duration: dur, delay: i * gap, easing: EZ, fill: 'backwards' })); }
+function pop(el, s = 1.35) { if (MO && el) el.animate([{ transform: `scale(${s})` }, { transform: 'scale(.94)', offset: .6 }, { transform: 'scale(1)' }], { duration: 520, easing: EZ }); }
+function glide(render) { // re-render a card grid; each card keeps its view-transition-name so it slides to its new place
+  if (!canVT()) { render(); return; }
+  vtList++; document.documentElement.classList.add('vt-list');
+  document.startViewTransition(render).finished.finally(() => { if (--vtList === 0) document.documentElement.classList.remove('vt-list'); });
+}
+/* opening screen: the mark draws itself, then the curtain lifts and the mark glides into the header */
+const booted = () => !document.documentElement.classList.contains('booting');
+const afterBoot = fn => booted() ? fn() : addEventListener('jk:ready', fn, { once: true });
+async function splashOut() {
+  const root = document.documentElement, sp = $('#splash');
+  const finish = () => { if (booted()) return; root.classList.remove('booting'); dispatchEvent(new Event('jk:ready')); };
+  if (!sp) return finish();
+  if (!MO) { sp.remove(); return finish(); }
+  // wait for the mark to finish drawing itself (fonts can delay the first frame), then hold a beat; never more than 3.5 s
+  const drawn = Promise.all(sp.getAnimations({ subtree: true }).filter(a => a.animationName !== 'sp-safe' && a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
+  await Promise.race([drawn.then(() => new Promise(r => setTimeout(r, 280))), new Promise(r => setTimeout(r, Math.max(0, 3500 - performance.now())))]);
+  const hdr = $('#hdr'), mk = $('.logo .mk'), wm = $('.logo .wm b'), smk = sp.querySelector('.mk'), swm = sp.querySelector('.sp-wm b');
+  if (canVT() && mk && getComputedStyle(mk).display !== 'none') {
+    hdr.style.viewTransitionName = 'none'; smk.style.viewTransitionName = 'brand'; swm.style.viewTransitionName = 'brandwm';
+    root.classList.add('vt-splash');
+    const vt = document.startViewTransition(() => { sp.remove(); mk.style.viewTransitionName = 'brand'; if (wm) wm.style.viewTransitionName = 'brandwm'; finish(); });
+    await vt.finished.catch(() => {});
+    root.classList.remove('vt-splash'); hdr.style.viewTransitionName = mk.style.viewTransitionName = ''; if (wm) wm.style.viewTransitionName = '';
+    logoPlay($('.logo'), true);
+  } else { sp.classList.add('out'); finish(); setTimeout(() => sp.remove(), 700); }
+}
+/* logo click: the badge squeezes, a ring ripples out, the J redraws and both leaves unfold again */
+function logoPlay(a, quiet) {
+  if (!MO || !a) return;
+  a.classList.remove('play', 'quiet'); void a.offsetWidth; a.classList.add('play'); if (quiet) a.classList.add('quiet');
+  clearTimeout(a._pt); a._pt = setTimeout(() => a.classList.remove('play', 'quiet'), 1400);
+}
+document.addEventListener('click', e => {
+  const l = e.target.closest?.('.logo,.flogo'); if (!l) return;
+  logoPlay(l);
+  if ((location.hash || '#home') === '#home') { e.preventDefault(); scrollTo({ top: 0, behavior: MO ? 'smooth' : 'auto' }); }
+});
+
 let io = null;
 function reveal(ws) {
   io?.disconnect();
-  const items = [...$$('[data-split],[data-fade]'), ...$$('[data-stagger]').flatMap(g => [...g.children].map((c, k) => (c.style.setProperty('--d', Math.min(k, 8) * 70 + 'ms'), c)))];
-  if (reduce || !('IntersectionObserver' in window)) { ws.forEach(e => e.style.width = e.dataset.w); return; }
+  if (!MO || !('IntersectionObserver' in window)) { ws.forEach(e => e.style.width = e.dataset.w); return; }
+  const items = SDA ? [] : [...$$('[data-split],[data-fade]'), ...$$('[data-stagger]').flatMap(g => [...g.children].map((c, k) => (c.style.setProperty('--d', Math.min(k, 8) * 70 + 'ms'), c)))];
   items.forEach(el => el.classList.add('rv'));
   ws.forEach(e => e.classList.add('rvw'));
   io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; const t = e.target; t.classList.add('in'); if (t.dataset.w) t.style.width = t.dataset.w; io.unobserve(t); }), { rootMargin: '0px 0px -8% 0px' });
   [...items, ...ws].forEach(el => io.observe(el));
 }
-function motion(a) {
-  const ws = $$('[data-w]');
-  if (!anim) { $$('#intro .w').forEach(w => w.style.color = 'var(--ink)'); reveal(ws); return; }
-  const ST = (trigger, o = {}) => ({ trigger, start: 'top 90%', ...o });
-  $$('[data-split]').forEach(h => {
-    if (h.dataset.done) return; h.dataset.done = 1;
-    const inHero = !!h.closest('.hero,.hx,.xb,.px');
-    if (window.SplitText) { const s = SplitText.create(h, { type: 'lines', mask: 'lines', linesClass: 'sl' }); S.splits.push(s); gsap.from(s.lines, { yPercent: 105, duration: 1.1, stagger: .08, ease: EASE, delay: inHero ? .2 : 0, scrollTrigger: inHero ? undefined : ST(h, { start: 'top 94%' }) }); }
-    else gsap.from(h, { y: 30, opacity: 0, duration: 1, ease: EASE, scrollTrigger: inHero ? undefined : ST(h) });
+function motion() {
+  reveal($$('[data-w]'));
+  afterBoot(() => {
+    $$('[data-count]').forEach(e => { e.dataset.n = e.dataset.count; countUp(e); });
+    $$('[data-n]').forEach(e => { if (!e.dataset.count) countUp(e); });
   });
-  const fades = $$('[data-fade]'); if (fades.length) gsap.from(fades, { y: 18, opacity: 0, duration: .8, stagger: .05, ease: 'power3.out', delay: .25 });
-  $$('[data-stagger]').forEach(g => gsap.from(g.children, { y: 40, opacity: 0, duration: .9, stagger: .07, ease: 'power3.out', scrollTrigger: ST(g) }));
-  ws.forEach(e => gsap.to(e, { width: e.dataset.w, duration: 1.4, ease: EASE, scrollTrigger: ST(e, { start: 'top 98%' }) }));
-  $$('[data-count]').forEach(e => { const to = +e.dataset.count, money = e.hasAttribute('data-inr'), o = { v: 0 }; gsap.to(o, { v: to, duration: 1.4, ease: 'power3.out', onUpdate: () => e.textContent = money ? inr(o.v) : Math.round(o.v).toLocaleString('en-IN') }); });
-  if ($('#dbody')) gsap.from('#dbody > *', { y: 20, opacity: 0, duration: .7, stagger: .05, ease: 'power3.out' });
-  // shop banner and product stage share the hero's greenhouse language
-  const band = $('#xb,#px');
-  if (band) {
-    const bg = band.querySelector('.hx-bg');
-    gsap.fromTo(bg.querySelector('img'), { scale: 1.2 }, { scale: 1.04, duration: 2.4, ease: EASE });
-    gsap.to(bg, { yPercent: 12, ease: 'none', scrollTrigger: { trigger: band, start: 'top top', end: 'bottom top', scrub: true } });
-  }
-  if ($('.xb-trio')) {
-    gsap.from('.xb-a', { yPercent: 18, opacity: 0, duration: 1.3, stagger: .12, ease: 'expo.out', delay: .2 });
-    gsap.fromTo('.xb-ph', { clipPath: 'inset(100% 0% 0% 0% round 999px 999px 22px 22px)' }, { clipPath: 'inset(0% 0% 0% 0% round 999px 999px 22px 22px)', duration: 1.4, stagger: .12, ease: 'expo.inOut', delay: .15, clearProps: 'clipPath' });
-    $$('.xb-a').forEach((c, k) => S.hk.push(gsap.to(c, { y: k % 2 ? 10 : -10, duration: 3.4 + k * .6, ease: 'sine.inOut', repeat: -1, yoyo: true, delay: 1.6 })));
-  }
-  if ($('#xb')) gsap.from('#fcat .fc', { y: 14, opacity: 0, stagger: .035, duration: .6, ease: 'power3.out', delay: .5 });
-  if ($('#pstage')) {
-    gsap.timeline({ delay: .15 })
-      .fromTo('.px-arch', { clipPath: 'inset(100% 0% 0% 0% round 999px 999px 28px 28px)' }, { clipPath: 'inset(0% 0% 0% 0% round 999px 999px 28px 28px)', duration: 1.5, ease: 'expo.inOut', clearProps: 'clipPath' })
-      .fromTo('#mimg', { scale: 1.3 }, { scale: 1, duration: 1.8, ease: EASE, clearProps: 'scale' }, '<.2')
-      .from('#pstage .seal', { scale: 0, rotate: -120, transformOrigin: '50% 50%', duration: 1.1, ease: 'back.out(1.6)' }, '-=1.2')
-      .from('#pstage .hfc', { y: 40, opacity: 0, duration: .9, stagger: .12, ease: EASE }, '-=.9')
-      .from('#pstage .thumbs button', { x: -16, opacity: 0, duration: .6, stagger: .06, ease: 'power3.out' }, '-=.8');
-    $$('#pstage .hfc').forEach((c, k) => S.hk.push(gsap.to(c, { yPercent: k ? 7 : -7, duration: 3.4 + k * .8, ease: 'sine.inOut', repeat: -1, yoyo: true, delay: 2 })));
-  }
-  if (a === 'home' || a === 'finder') {
-    if ($('#hx')) {
-      gsap.fromTo('#hbg img', { scale: 1.2 }, { scale: 1.04, duration: 2.6, ease: EASE });
-      gsap.to('#hbg', { yPercent: 12, ease: 'none', scrollTrigger: { trigger: '#hx', start: 'top top', end: 'bottom top', scrub: true } });
-      if ($('#hstage')) {
-        gsap.timeline({ delay: .25 })
-          .fromTo('.arch', { clipPath: 'inset(100% 0% 0% 0% round 999px 999px 32px 32px)' }, { clipPath: 'inset(0% 0% 0% 0% round 999px 999px 32px 32px)', duration: 1.6, ease: 'expo.inOut', clearProps: 'clipPath' })
-          .fromTo('.arch img.on', { scale: 1.35 }, { scale: 1, duration: 2, ease: EASE }, '<.2')
-          .from('.seal', { scale: 0, rotate: -120, transformOrigin: '50% 50%', duration: 1.2, ease: 'back.out(1.6)' }, '-=1.3')
-          .from('.hx-stage .hfc', { y: 50, opacity: 0, duration: 1, stagger: .12, ease: EASE }, '-=1')
-          .from('.hx-nav', { opacity: 0, y: 12, duration: .6 }, '-=.6');
-        $$('.hx-stage .hfc').forEach((c, k) => S.hk.push(gsap.to(c, { yPercent: k % 2 ? 6 : -6, duration: 3.2 + k * .7, ease: 'sine.inOut', repeat: -1, yoyo: true, delay: 1.8 })));
-        gsap.to('#hstage', { yPercent: -10, ease: 'none', scrollTrigger: { trigger: '#hx', start: 'top top', end: 'bottom top', scrub: true } });
-      }
-      gsap.from('.hx-cats button', { y: 14, opacity: 0, stagger: .04, duration: .6, ease: 'power3.out', delay: 1 });
-      gsap.to('.hx-copy', { yPercent: -6, opacity: .25, ease: 'none', scrollTrigger: { trigger: '#hx', start: '30% top', end: 'bottom top', scrub: true } });
-    }
-    gsap.to('#intro .w', { color: css('--ink'), stagger: .05, ease: 'none', scrollTrigger: { trigger: '#intro', start: 'top 82%', end: 'bottom 55%', scrub: true } });
-    $$('.room img').forEach(i => gsap.fromTo(i, { yPercent: -5, scale: 1.12 }, { yPercent: 5, scale: 1.12, ease: 'none', scrollTrigger: { trigger: i.parentNode, start: 'top bottom', end: 'bottom top', scrub: true } }));
-    gsap.fromTo('#ctabg', { yPercent: -8 }, { yPercent: 8, ease: 'none', scrollTrigger: { trigger: '#cta', start: 'top bottom', end: 'bottom top', scrub: true } });
-    gsap.from('.finder', { clipPath: 'inset(8% 4% 8% 4% round 28px)', duration: 1.4, ease: EASE, scrollTrigger: ST('.finder') });
-    ScrollTrigger.matchMedia({ '(min-width:1001px)': () => {
-      const tr = $('#track'); if (!tr) return; const dist = () => Math.max(0, tr.scrollWidth - innerWidth);
-      const tw = gsap.to(tr, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '#hz', pin: true, scrub: .5, anticipatePin: 1, end: () => '+=' + dist(), invalidateOnRefresh: true } });
-      $$('.slide').forEach(sl => gsap.fromTo(sl.querySelector('img'), { scale: 1.2 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: sl, containerAnimation: tw, start: 'left right', end: 'center center', scrub: true } }));
-    } });
-  }
-  requestAnimationFrame(() => ScrollTrigger.refresh());
+  if ($('#dbody')) stagger($$('#dbody > *'), undefined, 45, 600);
 }
 
 /* ------------------------------------------------------------ router */
@@ -808,26 +825,35 @@ async function route(soft) {
   const [a = 'home', b] = (location.hash.slice(1) || 'home').split('-');
   closeAll(); ovClose('mmenu'); ovClose('search');
   const keepY = soft ? scrollY : 0;
-  if (anim && !S.first && !soft) await new Promise(r => gsap.to('#app', { opacity: 0, y: -8, duration: .22, ease: 'power2.in', onComplete: r }));
   killMotion();
   let html, mount = null;
   if (a === 'account') { if (!S.user) html = gate('account'); else { html = account(b); mount = () => mountAccount(b); } }
   else if (a === 'admin') { if (!S.user) html = gate('admin'); else if (!isAdmin()) html = denied(); else { html = admin(b); mount = () => mountAdmin(b); } }
   else html = a === 'shop' ? shop() : a === 'product' ? product(b) : home();
-  $('#app').innerHTML = html;
-  $$('#menu a').forEach(x => x.classList.toggle('on', x.dataset.m === a));
-  $('#hdr').classList.toggle('over', !!$('#app').firstElementChild?.matches('.ed,.hx,.xb,.px'));
-  document.title = ({ shop: 'Shop', product: P(b)?.name || 'Plant', account: 'My account', admin: 'Admin' }[a] ? ({ shop: 'Shop', product: P(b)?.name || 'Plant', account: 'My account', admin: 'Admin' }[a] + ' · ') : '') + BRAND;
-  scrollTo(0, keepY);
-  if (anim) gsap.fromTo('#app', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .5, ease: 'power3.out', clearProps: 'transform' }); else $('#app').style.opacity = 1;
+  const names = { shop: 'Shop', product: P(b)?.name || 'Plant', account: 'My account', admin: 'Admin' };
+  const swap = () => {
+    $('#app').innerHTML = html;
+    $$('#menu a').forEach(x => x.classList.toggle('on', x.dataset.m === a));
+    $('#hdr').classList.toggle('over', !!$('#app').firstElementChild?.matches('.ed'));
+    document.title = (names[a] ? names[a] + ' · ' : '') + BRAND;
+    scrollTo(0, keepY);
+  };
+  // shared element: the photo on the card you tapped grows into the product page photo
+  $$('#list .card').forEach(c => c.style.viewTransitionName = '');
+  if (a === 'product' && lastCardImg?.isConnected) { const m = $('#mimg'); if (m) m.style.viewTransitionName = 'none'; lastCardImg.style.viewTransitionName = 'pimg'; }
+  lastCardImg = null;
+  if (!S.first && !soft && canVT()) await document.startViewTransition(swap).updateCallbackDone.catch(() => {});
+  else swap();
+  $('#app').style.opacity = 1;
   wire(a, b);
   if (mount) await mount();
   motion(a);
   if (a === 'finder') requestAnimationFrame(() => $('#finderSec')?.scrollIntoView());
   S.first = false;
 }
+let bbObs = null;
 function wire(a) {
-  if ($('#hx')) heroInit();
+  heroInit();
   if ($('#fres')) { finder(); $$('.finder .seg').forEach(sg => sg.onclick = e => { const b = e.target.closest('button'); if (!b) return; sg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x == b)); FQ[sg.dataset.k] = +b.dataset.v; finder(); }); }
   if ($('#list')) {
     list(true);
@@ -836,13 +862,22 @@ function wire(a) {
     $$('#flight .fc').forEach(b => b.onclick = () => { F.light = +b.dataset.l; $$('#flight .fc').forEach(x => x.classList.toggle('on', x == b)); list(); });
     $('#fmx').oninput = e => { F.max = +e.target.value; $('#mx').textContent = inr(F.max); clearTimeout(t); t = setTimeout(list, 120); };
     $('#fs').onchange = e => { F.sort = e.target.value; list(); };
+    $('#fpet').onchange = e => { F.pet = e.target.checked; list(); };
+    $('#fstock').onchange = e => { F.stock = e.target.checked; list(); };
+    $('#fclr').onclick = () => { Object.assign(F, { q: '', c: 'All', light: -1, max: 1500, sort: 'pop', pet: false, stock: false }); route(true); };
+  }
+  // product page: a compact buy bar appears on phones once the main Add to cart button scrolls away
+  bbObs?.disconnect(); bbObs = null;
+  if ($('#buybar')) {
+    $('#bbAdd').onclick = () => $('#addB').click();
+    if ('IntersectionObserver' in window) { bbObs = new IntersectionObserver(([e]) => { const on = !e.isIntersecting && e.boundingClientRect.top < 0; $('#buybar').classList.toggle('on', on); $('#buybar').setAttribute('aria-hidden', !on); }); bbObs.observe($('#addB')); }
   }
   if ($('#sz')) {
     opt();
     $('#qm').onclick = () => { O.qty = Math.max(1, O.qty - 1); $('#q').textContent = O.qty; };
     $('#qp').onclick = () => { O.qty = Math.min(P(O.pid).stock, O.qty + 1, 10); $('#q').textContent = O.qty; };
     $('#addB').onclick = () => add(O.pid, O.size, O.pot, O.qty, $('#mph'));
-    $$('.thumbs button').forEach(b => b.onclick = () => { $$('.thumbs button').forEach(x => x.classList.toggle('on', x == b)); const im = $('#mimg'), u = O.al[+b.dataset.i]; if (anim) gsap.timeline().to(im, { opacity: 0, duration: .2 }).add(() => im.src = u).to(im, { opacity: 1, duration: .5 }); else im.src = u; });
+    $$('.thumbs button').forEach(b => b.onclick = () => { $$('.thumbs button').forEach(x => x.classList.toggle('on', x == b)); const im = $('#mimg'), u = O.al[+b.dataset.i]; if (!MO) { im.src = u; return; } im.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.then(() => { im.src = u; im.animate([{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 520, easing: EZ, fill: 'forwards' }).finished.then(a => a.cancel()); }); });
     const m = $('#mph'), im = $('#mimg');
     if (matchMedia('(hover:hover)').matches) { m.onmousemove = e => { const r = m.getBoundingClientRect(); im.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`; im.style.transform = 'scale(1.8)'; }; m.onmouseleave = () => im.style.transform = ''; }
   }
@@ -858,7 +893,7 @@ $('#cartB').onclick = cartOpen;
 $('#locB').onclick = () => locModal();
 function amenu(open) {
   const m = $('#amenu'); open = open ?? m.hidden; m.hidden = !open; $('#acctB').setAttribute('aria-expanded', open);
-  if (open && anim) gsap.fromTo(m, { opacity: 0, y: -6, scale: .98 }, { opacity: 1, y: 0, scale: 1, duration: .35, ease: 'power3.out' });
+  if (open && MO) m.animate([{ opacity: 0, transform: 'translateY(-8px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EZ });
 }
 $('#acctB').onclick = e => { e.stopPropagation(); S.user ? amenu() : signIn(); };
 document.addEventListener('click', e => { if (!e.target.closest('#amenu')) amenu(false); });
@@ -891,16 +926,12 @@ window.VG = {
 /* ------------------------------------------------------------ boot */
 (async function boot() {
   header();
-  if (anim) gsap.timeline({ delay: .15 })
-    .from('.logo .mk-leaf', { scale: 0, rotate: -35, svgOrigin: '24 45', duration: 1, ease: 'back.out(1.7)', clearProps: 'transform' })
-    .fromTo('.logo .mk-s', { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: .9, stagger: .14, ease: 'power3.inOut' }, '-=.55')
-    .from('.logo .wm > *', { yPercent: 60, opacity: 0, duration: .7, stagger: .08, ease: EASE }, '-=.9');
   $('#app').innerHTML = `<div class="wrap" style="padding-block:140px 60px"><div class="sk" style="height:60px;width:50%"></div><div class="grid" style="margin-top:40px">${skCards(4)}</div></div>`;
   try { S.products = await API.listProducts(); }
-  catch (x) { $('#app').innerHTML = `<div class="gate"><div><div class="lab">Connection problem</div><h1>The shop couldn't load.</h1><p class="muted">${esc(x.message)}. Check SUPABASE_URL and SUPABASE_ANON_KEY in js/config.js, and that supabase/schema.sql has run.</p><button class="btn p" onclick="location.reload()">Try again</button></div></div>`; return; }
+  catch (x) { splashOut(); $('#app').innerHTML = `<div class="gate"><div><div class="lab">Connection problem</div><h1>The shop couldn't load.</h1><p class="muted">${esc(x.message)}. Check SUPABASE_URL and SUPABASE_ANON_KEY in js/config.js, and that supabase/schema.sql has run.</p><button class="btn p" onclick="location.reload()">Try again</button></div></div>`; return; }
   S.cart = S.cart.filter(c => P(c.pid)); saveCart();
   try { await setUser(await API.getSession()); } catch (e) { console.warn(e); }
   API.onAuth(async u => { if ((u?.id || null) !== (S.user?.id || null)) { await setUser(u); route(true); } });
-  route();
+  try { await route(); } finally { splashOut(); }
 })();
 })();

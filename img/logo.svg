@@ -1,22 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60" width="300" height="60">
   <title>Jknursinggard</title>
-  <defs>
-    <linearGradient id="g" x1=".85" y1="0" x2=".2" y2="1">
-      <stop offset="0" stop-color="#7FCB93"/>
-      <stop offset=".45" stop-color="#2E8656"/>
-      <stop offset="1" stop-color="#0E3D27"/>
-    </linearGradient>
-  </defs>
-  <!-- leaf mark: the midrib is the shared stem of J and K, the side veins are the K's arms -->
+  <!-- mark: a J whose stem sprouts two leaves, on a rounded green badge -->
   <g transform="translate(4 6)">
-    <path d="M28.5 2C39.5 9.5 44 21.5 40 32.5 37.3 40 31.2 45 24 45 16.6 45 10.4 40.2 8.3 32.4 5.2 20.6 13 8.2 28.5 2Z" fill="url(#g)"/>
-    <path d="M28.5 2C13 8.2 5.2 20.6 8.3 32.4 10.4 40.2 16.6 45 24 45Z" fill="#fff" opacity=".09"/>
-    <g fill="none" stroke="#F4F8EF" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M27 8.5C25 14.5 24 20 24 26.5v3.8c0 3.6-2.4 5.9-5.6 5.9-3 0-5-2-5-4.9"/>
-      <path d="M24.4 25.2 33.4 15.6"/>
-      <path d="M28.3 21.6 35 31.2"/>
-    </g>
+    <rect width="48" height="48" rx="14" fill="#22704A"/>
+    <path d="M25 19.9v12.6a6.6 6.6 0 0 1-13.2 0" fill="none" stroke="#fff" stroke-width="4.1" stroke-linecap="round"/>
+    <path d="M25 19.9C25 11.5 30.4 7.3 38.2 7.3 38.2 15.1 33.4 19.9 25 19.9Z" fill="#fff"/>
+    <path d="M25 18.1C24.4 12.7 20.8 9.7 14.8 9.7 14.8 15.1 18.4 18.1 25 18.1Z" fill="#BDE5C8"/>
   </g>
-  <text x="58" y="34" font-family="Bricolage Grotesque, Inter, Arial, sans-serif" font-size="26" letter-spacing="-0.8" fill="#0E2219"><tspan font-weight="800" fill="#1E5A3C">Jk</tspan><tspan font-weight="500">nursinggard</tspan></text>
-  <text x="59" y="50" font-family="JetBrains Mono, Consolas, monospace" font-size="8.5" letter-spacing="2.4" fill="#5B6B62">PLANT NURSERY · INDIA</text>
+  <text x="64" y="33" font-family="Schibsted Grotesk, Inter, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.7" fill="#15211A"><tspan fill="#22704A">Jk</tspan>nursinggard</text>
+  <text x="64.5" y="49" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="500" fill="#5D6A62">Plant nursery · India</text>
 </svg>

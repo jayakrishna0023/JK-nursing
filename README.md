@@ -96,9 +96,19 @@ Browsers allow location only on `https://` pages or `localhost`. Nominatim's pub
 
 ## Brand
 
-`img/logo-mark.svg` is the mark: a green leaf whose midrib is the shared stem of the J and the K, with the K's arms drawn as the leaf's side veins. `img/logo.svg` is the full lockup (mark, wordmark and "Plant nursery · India"). The mark is also the favicon. The same mark is built in code by `MARK()` in `js/app.js` (header, footer and the rotating seal), so change all three together. The site name comes from `BRAND_NAME` in `js/config.js`.
+`img/logo-mark.svg` is the mark: a flat green badge (`#22704A`) holding a white J whose stem sprouts two leaves. It uses flat colours only, so it stays sharp down to favicon size. `img/logo.svg` is the full lockup (mark, wordmark and "Plant nursery · India"). The mark is also the favicon. The same shapes appear in three more places, so change all of them together: `MARK()` in `js/app.js` (footer and shop chips), the header logo and the opening screen (`#splash`) in `index.html`, and their colours under "Brand mark" in `css/app.css`. The site name comes from `BRAND_NAME` in `js/config.js`.
 
-The home hero, the shop banner and the top of each product page share one dark "greenhouse" style: a darkened photo with a glow, arched photo frames and frosted-glass cards. On the shop banner and the product stage the colour tokens (`--ink`, `--line`, `--surface` and so on) are re-pointed in the `.xb, .px` rule in `css/app.css`, so the regular inputs, chips and buttons render correctly on the dark background.
+**Opening screen and logo animation.** On each load, `#splash` draws the mark: the badge pops in, the J is drawn, then the leaves unfold. Once the shop data is ready and the drawing has finished, the screen lifts like a curtain and the mark and name glide into the header (`splashOut()` in `js/app.js`). The splash never stays more than about 3.5 seconds. The hero's entrance waits behind it (`html.booting`). Clicking the logo replays the J and leaves with a ring ripple (`logoPlay()`), and goes home or scrolls back to the top. With reduced motion the splash is skipped.
+
+The storefront uses a retail design layer at the end of `css/app.css`: white ground, deep green (`--leaf`, `--deep`) and a terracotta accent (`--acc`) for prices, offers and the main buttons. Headings are Schibsted Grotesk and everything else is Inter. Light and dark themes are both defined there.
+
+There are no animation or chart libraries. Motion uses only what the browser has built in (the motion block in `js/app.js` and the "Motion layer" at the end of `css/app.css`):
+
+- **View Transitions:** pages cross-fade, the photo on a tapped card grows into the product gallery, and cards glide to their new places when a shop filter changes.
+- **CSS scroll-driven animations:** a reading-progress bar, sections and cards rising into place, and photo parallax. Where `animation-timeline` isn't supported, `reveal()` falls back to IntersectionObserver.
+- **Web Animations API:** add-to-cart flies the photo to the cart, plus counters, a sliding tab pill, and small pops and shakes.
+
+Under `prefers-reduced-motion: reduce` all of this is off and the page is static. The admin charts are drawn as SVG (`drawCharts()`). Leaflet loads only when the address map opens, and supabase-js only once Supabase keys are set in `js/config.js`.
 
 ## Deploy
 
@@ -107,5 +117,3 @@ The site is static, so you can deploy the folder as-is to Vercel, Netlify, Cloud
 ## Changing business rules
 
 The free-delivery threshold (₹499) and fee (₹79) appear in both `js/config.js` and `place_order()` in `schema.sql`. Size and planter surcharges appear in `js/app.js` (`SIZES`, `POTS`) and in `place_order()`. Keep each pair in sync.
-
-# JK-nursing
