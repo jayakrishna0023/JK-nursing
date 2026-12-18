@@ -42,6 +42,7 @@ const icon = {
 const S = { user: null, profile: null, products: [], wish: new Set(), cart: store.get('vg_cart', []), loc: store.get('vg_loc', null), charts: [], splits: [], hk: [], unsub: null, after: null, first: true, route: [] };
 const P = id => S.products.find(p => p.id == id);
 const img = p => p?.image_url || 'img/p1.jpg', img2 = p => (p?.gallery && p.gallery[0]) || img(p);
+const staffSite = document.body.classList.contains("staff-site");
 const isAdmin = () => S.profile?.role === 'admin';
 const unit = c => { const p = P(c.pid); return p ? p.price + SIZES[c.size].x + POTS[c.pot].x : 0; };
 const saveCart = () => { store.set('vg_cart', S.cart); badges(); };
@@ -67,7 +68,7 @@ function header() {
   $('#acctT').innerHTML = S.user ? `<span class="avatar">${esc(ini)}</span><span class="tx">${esc(firstName())}</span><svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>` : 'Sign in';
   $('#acctB').setAttribute('aria-haspopup', S.user ? 'menu' : 'dialog');
   $('#amenu').innerHTML = S.user ? `<div class="am-head"><span class="avatar lg">${esc(ini)}</span><div><b>${esc(S.profile?.full_name || firstName())}</b><span class="mono">${esc(S.user.email)}</span></div></div>
-    ${isAdmin() ? '<a href="#admin" role="menuitem">Admin console <span class="st admin">staff</span></a>' : ''}
+    ${isAdmin() ? '<a href="admin.html" role="menuitem">Admin console <span class="st admin">staff</span></a>' : ''}
     <a href="#account" role="menuitem">Overview</a><a href="#account-orders" role="menuitem">Orders</a><a href="#account-saved" role="menuitem">Saved plants <span class="mono">${S.wish.size}</span></a><a href="#account-profile" role="menuitem">Profile &amp; location</a>
     <button role="menuitem" data-signout>Sign out</button>` : '';
   $('#amenu [data-signout]')?.addEventListener('click', signOut);
@@ -115,7 +116,7 @@ function signIn(after) {
   $('#aback').onclick = () => { $('#af2').hidden = true; $('#af1').hidden = false; err(); };
   $('#aresend').onclick = async () => { try { await API.sendCode(email); toast('New code sent'); startResend(); } catch (x) { err(x.message); } };
 }
-async function signOut() { await API.signOut(); await setUser(null); closeAll(); ovClose('mmenu'); toast('Signed out'); go('#home'); }
+async function signOut() { await API.signOut(); await setUser(null); closeAll(); ovClose('mmenu'); toast('Signed out'); go(staffSite ? '#admin-orders' : '#home'); }
 
 /* ------------------------------------------------------------ location */
 /* Courier-grade delivery address in three steps:
@@ -387,23 +388,56 @@ const TABS = [
   ['easy', 'Easy care', l => l.filter(p => p.care_level === 0)]
 ];
 const tabGrid = k => (TABS.find(t => t[0] === k) || TABS[0])[2](S.products).slice(0, 4).map(card).join('') || '<div class="empty">Nothing here yet.</div>';
+const roomScenes = [
+  { image: 'img/p29.jpg', name: 'Living room', light: 2, caption: 'Plants for bright rooms' },
+  { image: 'img/p30.jpg', name: 'Bedroom', light: 0, caption: 'Plants for softer light' },
+  { image: 'img/p28.jpg', name: 'Home office', light: 1, caption: 'Plants for indirect light' }
+];
 function heroHTML() {
   const l = S.loc, when = eta(l?.pincode), n = S.products.filter(p => p.stock > 0).length;
   return `<section class="ed" id="hx">
    <div class="ed-copy"><div class="ed-in">
     <p class="ed-k">${ic('home', 16)}Greenhouse-grown in India</p>
-    <h1 class="ed-h">Healthy plants, grown by us and delivered to your door.</h1>
+    <h1 class="ed-h">From our greenhouse to your home.</h1>
     <p class="ed-p">Every plant spends eight weeks in our greenhouse before it ships, so it arrives rooted and ready for your home.</p>
     <div class="ed-cta"><a class="btn a" href="#shop">Shop all ${n} plants <span class="ar">→</span></a><a class="btn o" href="#finder">Find a plant for my space</a></div>
     <dl class="ed-facts"><div><dt><span data-n="8">8</span> weeks</dt><dd>grown under glass</dd></div><div><dt><span data-n="15">15</span> days</dt><dd>replacement guarantee</dd></div><div><dt><span data-n="24">24</span> h</dt><dd>to dispatch</dd></div></dl>
     <button class="ed-loc" onclick="VG.loc()">${icon.pin}<span>${l?.pincode ? `Delivering to <b>${esc(l.area || l.city || '')} ${esc(l.pincode)}</b>${when ? ' · arrives ' + when : ''}` : 'Add your pincode to see your delivery date'}</span><u>${l?.pincode ? 'Change' : 'Add'}</u></button>
    </div></div>
-   <figure class="ed-ph"><img src="img/p29.jpg" alt="A bright living room filled with potted plants" fetchpriority="high"><figcaption>Monstera, rubber plant and pothos in a south-facing room</figcaption></figure>
+   <figure class="ed-ph room-preview">
+     <img id="scenePhoto" src="${roomScenes[0].image}" alt="Living room with plants" fetchpriority="high">
+     <figcaption><div class="scene-tabs" role="group" aria-label="Preview a room">${roomScenes.map((scene,i) => `<button type="button" data-room="${i}" aria-pressed="${i === 0}">${scene.name}</button>`).join('')}</div>
+     <a id="sceneShop" href="#shop">${roomScenes[0].caption} &rarr;</a></figcaption>
+   </figure>
   </section>`;
 }
 function heroInit() {
   const t = $('#htabs'); if (!t) return;
   splitWords($('.ed-h'));
+  let sceneIndex = 0;
+  let pendingScene = 0;
+  const sceneLink = $('#sceneShop');
+  sceneLink.onclick = event => {
+    event.preventDefault();
+    VG.shopLight(roomScenes[sceneIndex].light);
+  };
+  $$('.scene-tabs button').forEach(button => button.onclick = async () => {
+    const index = Number(button.dataset.room);
+    const request = ++pendingScene;
+    if (index === sceneIndex) return;
+    const scene = roomScenes[index];
+    const next = new Image();
+    next.src = scene.image;
+    try { await next.decode(); } catch { return; }
+    if (request !== pendingScene || !button.isConnected) return;
+    const photo = $('#scenePhoto');
+    photo.src = scene.image;
+    photo.alt = scene.name + ' with plants';
+    sceneIndex = index;
+    sceneLink.textContent = scene.caption + ' \u2192';
+    $$('.scene-tabs button').forEach(item => item.setAttribute('aria-pressed', item === button));
+    if (MO) photo.animate([{ opacity: .55, transform: 'scale(1.035)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 420, easing: EZ });
+  });
   // sliding pill behind the active tab
   const ind = document.createElement('i'); ind.className = 'ind'; t.prepend(ind); t.classList.add('js');
   const place = b => { ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 4}px)`; };
@@ -533,7 +567,7 @@ function tween(el, to) { if (!el) return; const from = +(el.dataset.v || to); el
 /* ------------------------------------------------------------ views: account */
 const track = st => { if (st === 'Cancelled') return '<div class="note" style="margin-top:14px">This order was cancelled. Any payment is refunded within 5–7 working days.</div>'; const s = { Processing: 1, Packed: 2, Shipped: 3, Delivered: 4 }[st] || 1; return `<div class="timeline"><div class="fill" data-w="${(s - 1) / 3 * 75}%"></div>${['Ordered', 'Packed', 'Shipped', 'Delivered'].map((t, i) => `<div class="tl ${i < s ? 'on' : ''} ${i == s - 1 && s < 4 ? 'cur' : ''}"><i>${i < s ? '✓' : i + 1}</i>${t}</div>`).join('')}</div>`; };
 const dash = (base, nav, tab, extra = '') => `<div class="dash"><aside class="side"><div class="lab">${base == 'admin' ? 'Admin console' : 'My account'}</div>${nav.map(([k, t, n]) => `<a href="#${base}-${k}" class="${k == tab ? 'on' : ''}"><span>${t}</span>${n != null ? `<span class="mono" data-n="${k}">${n}</span>` : ''}</a>`).join('')}<div class="foot">${extra}<button onclick="VG.signOut()"><span>Sign out</span><span class="mono">${esc(S.user?.email || '')}</span></button></div></aside><div class="main" id="dbody">${'<div class="sk" style="height:200px"></div><div class="kpis">' + '<div class="sk" style="height:110px"></div>'.repeat(4) + '</div><div class="sk" style="height:320px"></div>'}</div></div>`;
-const gate = what => `<div class="gate"><div><div class="lab">${what === 'admin' ? 'Admin console' : 'My account'}</div><h1>Sign in to continue.</h1><p class="muted">${what === 'admin' ? 'The admin console is open to staff accounts only.' : 'See your orders, saved plants and delivery details.'}</p><button class="btn p" onclick="VG.signIn()">Sign in with email</button></div></div>`;
+const gate = what => `<div class="gate"><div><div class="lab">${what === 'admin' ? 'Admin console' : 'My account'}</div><h1>${what === 'admin' ? 'Staff sign-in' : 'Sign in to continue.'}</h1><p class="muted">${what === 'admin' ? 'The admin console is open to staff accounts only.' : 'See your orders, saved plants and delivery details.'}</p><button class="btn p" onclick="VG.signIn()">Sign in with email</button></div></div>`;
 const denied = () => `<div class="gate"><div><div class="lab">Restricted</div><h1>This area is for staff.</h1><p class="muted">You're signed in as ${esc(S.user.email)}, which is a customer account. Ask an administrator to grant access.</p><a class="btn s" href="#account">Go to my account</a></div></div>`;
 function account(tab) {
   tab = ['overview', 'orders', 'saved', 'profile'].includes(tab) ? tab : 'overview';
@@ -571,22 +605,26 @@ function admin(tab) {
   tab = ['dashboard', 'orders', 'products', 'customers'].includes(tab) ? tab : 'dashboard';
   return dash('admin', [['dashboard', 'Dashboard'], ['orders', 'Orders', '…'], ['products', 'Products', S.products.length], ['customers', 'Customers', '…']], tab, API.mode === 'demo' ? `<button onclick="VG.resetDemo()"><span>Reset demo data</span></button>` : '');
 }
-let A = { orders: [], customers: [], products: [], ofilter: 'All', oq: '' };
+let A = { orders: [], customers: [], products: [], ofilter: 'All', oq: '', orderSort: 'recent' };
 async function mountAdmin(tab) {
   tab = ['dashboard', 'orders', 'products', 'customers'].includes(tab) ? tab : 'dashboard';
+  const panel = $('#dbody');
   try {
-    [A.orders, A.customers, A.products] = await Promise.all([API.listOrders(), API.listCustomers(), API.listProducts(true)]);
-  } catch (x) { $('#dbody').innerHTML = `<div class="panel"><h3>Could not load admin data</h3><p class="muted" style="margin-top:6px">${esc(x.message)}. Check that your account has the admin role and that schema.sql ran.</p></div>`; return; }
+    const data = await Promise.all([API.listOrders(), API.listCustomers(), API.listProducts(true)]);
+    if (!panel.isConnected) return;
+    [A.orders, A.customers, A.products] = data;
+  } catch (x) { if (!panel.isConnected) return; panel.innerHTML = `<div class="panel"><h3>Could not load admin data</h3><p class="muted" style="margin-top:6px">${esc(x.message)}. Check that your account has the admin role and that schema.sql ran.</p></div>`; return; }
   const set = (k, v) => { const n = $(`[data-n="${k}"]`); if (n) n.textContent = v; };
   set('orders', A.orders.filter(o => o.status === 'Processing').length + ' new'); set('customers', A.customers.length); set('products', A.products.length);
   ({ dashboard: adDash, orders: adOrders, products: adProducts, customers: adCustomers })[tab]();
   S.unsub = API.subscribeOrders(ev => onOrderEvent(ev, tab));
 }
 async function onOrderEvent(ev, tab) {
-  const o = ev.new; if (!o) return;
+  const o = ev.new || ev.old; if (!o) return;
+  if (ev.eventType === 'SYNC') { if (tab === 'orders') await refreshOrders(); return; }
   if (ev.eventType === 'INSERT') toast(`New order ${esc(o.code)} · ${inr(o.total)}`);
   const f = $('#feed'); if (f) { f.querySelector('.muted.empty')?.remove(); const d = document.createElement('div'); d.innerHTML = `<span>${ev.eventType === 'INSERT' ? 'New order' : 'Updated'} <b class="mono">${esc(o.code)}</b> · ${esc(o.city || '')} · ${esc(o.status)}</span><span class="mono muted">now</span>`; f.prepend(d); stagger([d], { opacity: 0, transform: 'translateY(-10px)' }, 0, 600); while (f.children.length > 6) f.lastChild.remove(); }
-  if (tab === 'orders' && ev.eventType === 'INSERT') { A.orders = await API.listOrders(); renderOrders(o.id); }
+  if (tab === 'orders') await refreshOrders(o.id);
 }
 function monthKey(d) { const x = new Date(d); return x.getFullYear() * 12 + x.getMonth(); }
 function adDash() {
@@ -649,18 +687,46 @@ function drawCharts() {
   if ($('#chCity')) svgBars($('#chCity'), Object.entries(cities).sort((a, b) => b[1][0] - a[1][0]).slice(0, 8));
 }
 const otable = (l, edit) => `<table><thead><tr><th>Order</th><th>Customer</th>${edit ? '<th>City</th>' : ''}<th>Date</th><th>Total</th><th>Status</th></tr></thead><tbody>${l.length ? l.map(o => `<tr class="click" data-o="${esc(o.id)}"><td><b class="mono">${esc(o.code)}</b></td><td>${esc(o.customer)}</td>${edit ? `<td>${esc(o.city)}</td>` : ''}<td class="mono">${fmtDate(o.created_at)}</td><td>${inr(o.total)}</td><td>${edit ? `<select class="stsel" aria-label="Status for ${esc(o.code)}" data-s="${esc(o.id)}">${STATUSES.map(s => `<option ${s == o.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` : `<span class="st ${o.status}">${o.status}</span>`}</td></tr>`).join('') : `<tr><td colspan="6" class="muted" style="text-align:center;padding:30px">No orders match.</td></tr>`}</tbody></table>`;
+let orderRequest = 0;
+async function refreshOrders(flashId) {
+  const panel = $('#ot'), request = ++orderRequest;
+  if (!panel) return;
+  const status = $('#orderSync');
+  status.textContent = 'Updating orders...';
+  try {
+    const orders = await API.listOrders();
+    if (!panel.isConnected || request !== orderRequest) return;
+    A.orders = orders;
+    renderOrders(flashId);
+    status.textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  } catch (error) {
+    if (panel.isConnected && request === orderRequest) status.textContent = 'Refresh failed: ' + error.message;
+  }
+}
 function adOrders() {
-  $('#dbody').innerHTML = `<div class="ph-row"><h1 data-split>Orders</h1><button class="btn s sm" onclick="VG.copyCSV()">Copy as CSV</button></div>
-   <div class="panel"><div class="filterbar"><div class="seg" id="ofil">${['All', ...STATUSES].map(s => `<button class="${A.ofilter == s ? 'on' : ''}" data-s="${s}">${s} <span class="mono">${s == 'All' ? A.orders.length : A.orders.filter(o => o.status == s).length}</span></button>`).join('')}</div><input id="oq" placeholder="Search order, customer or city" style="max-width:280px;margin-left:auto" value="${esc(A.oq)}"></div><div class="tw" id="ot" style="margin-top:16px"></div></div>`;
+  $('#dbody').innerHTML = `<div class="ph-row"><div><div class="lab">Fulfilment</div><h1>Order monitor</h1></div><div class="queue-actions"><small id="orderSync" role="status"></small><button class="btn s sm" id="refreshOrders">Refresh</button><button class="btn s sm" onclick="VG.copyCSV()">Copy CSV</button></div></div>
+   <div class="panel"><div class="filterbar"><div class="seg" id="ofil">${['All', ...STATUSES].map(s => `<button class="${A.ofilter == s ? 'on' : ''}" data-s="${s}">${s} <span class="mono">${s == 'All' ? A.orders.length : A.orders.filter(o => o.status == s).length}</span></button>`).join('')}</div><select id="orderSort" aria-label="Order sequence" style="width:auto"><option value="recent">Newest first</option><option value="oldest">Oldest first</option><option value="value">Highest total</option></select><input id="oq" aria-label="Search orders" placeholder="Search order, customer or city" style="max-width:280px;margin-left:auto" value="${esc(A.oq)}"></div><div class="tw" id="ot" style="margin-top:16px"></div></div>`;
   $$('#ofil button').forEach(b => b.onclick = () => { A.ofilter = b.dataset.s; $$('#ofil button').forEach(x => x.classList.toggle('on', x == b)); renderOrders(); });
+  $('#orderSort').value = A.orderSort;
+  $('#orderSort').onchange = event => { A.orderSort = event.target.value; renderOrders(); };
+  $('#refreshOrders').onclick = () => refreshOrders();
   $('#oq').oninput = e => { A.oq = e.target.value; renderOrders(); };
   renderOrders();
 }
 function renderOrders(flashId) {
+  $$('#ofil button').forEach(button => {
+    const status = button.dataset.s;
+    button.querySelector('span').textContent = status === 'All' ? A.orders.length : A.orders.filter(o => o.status === status).length;
+    button.setAttribute('aria-pressed', status === A.ofilter);
+  });
+  const badge = $('[data-n="orders"]');
+  if (badge) badge.textContent = A.orders.filter(o => o.status === 'Processing').length + ' new';
   const q = A.oq.toLowerCase(), l = A.orders.filter(o => (A.ofilter == 'All' || o.status == A.ofilter) && (o.code + ' ' + o.customer + ' ' + o.city).toLowerCase().includes(q));
+  if (A.orderSort === 'oldest') l.sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  if (A.orderSort === 'value') l.sort((a,b) => b.total - a.total);
   const t = $('#ot'); if (!t) return; t.innerHTML = otable(l.slice(0, 200), true) + (l.length > 200 ? `<p class="mono muted" style="margin-top:10px">Showing 200 of ${l.length}. Narrow the search to see more.</p>` : '');
   if (flashId) t.querySelector(`tr[data-o="${flashId}"]`)?.classList.add('flash');
-  $$('#ot select').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = async () => { const o = A.orders.find(x => x.id == s.dataset.s), prev = o.status; o.status = s.value; try { await API.setOrderStatus(o.id, s.value); toast(`${esc(o.code)} marked ${s.value}`); } catch (x) { o.status = prev; s.value = prev; toast('Could not update: ' + esc(x.message)); } }; });
+  $$('#ot select').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = async () => { const o = A.orders.find(x => x.id == s.dataset.s), prev = o.status; s.disabled = true; try { await API.setOrderStatus(o.id, s.value); o.status = s.value; renderOrders(); toast(`${esc(o.code)} marked ${s.value}`); } catch (x) { s.disabled = false; s.value = prev; toast('Could not update: ' + esc(x.message)); } }; });
   $$('#ot tr[data-o]').forEach(r => r.onclick = () => orderDetail(r.dataset.o));
 }
 function orderDetail(id) {
@@ -774,10 +840,12 @@ async function splashOut() {
   const root = document.documentElement, sp = $('#splash');
   const finish = () => { if (booted()) return; root.classList.remove('booting'); dispatchEvent(new Event('jk:ready')); };
   if (!sp) return finish();
-  if (!MO) { sp.remove(); return finish(); }
+  let returning = false;
+  try { returning = sessionStorage.getItem('nursery-intro') === 'seen'; sessionStorage.setItem('nursery-intro', 'seen'); } catch {}
+  if (!MO || returning || staffSite) { sp.remove(); return finish(); }
   // wait for the mark to finish drawing itself (fonts can delay the first frame), then hold a beat; never more than 3.5 s
   const drawn = Promise.all(sp.getAnimations({ subtree: true }).filter(a => a.animationName !== 'sp-safe' && a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
-  await Promise.race([drawn.then(() => new Promise(r => setTimeout(r, 280))), new Promise(r => setTimeout(r, Math.max(0, 3500 - performance.now())))]);
+  await Promise.race([drawn.then(() => new Promise(r => setTimeout(r, 280))), new Promise(r => setTimeout(r, Math.max(0, 900 - performance.now())))]);
   const hdr = $('#hdr'), mk = $('.logo .mk'), wm = $('.logo .wm b'), smk = sp.querySelector('.mk'), swm = sp.querySelector('.sp-wm b');
   if (canVT() && mk && getComputedStyle(mk).display !== 'none') {
     hdr.style.viewTransitionName = 'none'; smk.style.viewTransitionName = 'brand'; swm.style.viewTransitionName = 'brandwm';
@@ -814,7 +882,7 @@ function motion() {
   reveal($$('[data-w]'));
   afterBoot(() => {
     $$('[data-count]').forEach(e => { e.dataset.n = e.dataset.count; countUp(e); });
-    $$('[data-n]').forEach(e => { if (!e.dataset.count) countUp(e); });
+    $$('[data-n]').forEach(e => { if (!e.dataset.count && Number.isFinite(Number(e.dataset.n))) countUp(e); });
   });
   if ($('#dbody')) stagger($$('#dbody > *'), undefined, 45, 600);
 }
@@ -822,7 +890,9 @@ function motion() {
 /* ------------------------------------------------------------ router */
 const go = h => { if (location.hash === h) route(); else location.hash = h; };
 async function route(soft) {
-  const [a = 'home', b] = (location.hash.slice(1) || 'home').split('-');
+  const [a, b] = (location.hash.slice(1) || (staffSite ? 'admin-orders' : 'home')).split('-');
+  if (a === 'admin' && !staffSite) { location.replace('admin.html' + location.hash); return; }
+  if (a !== 'admin' && staffSite) { location.replace('index.html' + location.hash); return; }
   closeAll(); ovClose('mmenu'); ovClose('search');
   const keepY = soft ? scrollY : 0;
   killMotion();
@@ -877,9 +947,15 @@ function wire(a) {
     $('#qm').onclick = () => { O.qty = Math.max(1, O.qty - 1); $('#q').textContent = O.qty; };
     $('#qp').onclick = () => { O.qty = Math.min(P(O.pid).stock, O.qty + 1, 10); $('#q').textContent = O.qty; };
     $('#addB').onclick = () => add(O.pid, O.size, O.pot, O.qty, $('#mph'));
-    $$('.thumbs button').forEach(b => b.onclick = () => { $$('.thumbs button').forEach(x => x.classList.toggle('on', x == b)); const im = $('#mimg'), u = O.al[+b.dataset.i]; if (!MO) { im.src = u; return; } im.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.then(() => { im.src = u; im.animate([{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 520, easing: EZ, fill: 'forwards' }).finished.then(a => a.cancel()); }); });
+    $$('.thumbs button').forEach(button => button.onclick = () => {
+      $$('.thumbs button').forEach(item => item.classList.toggle('on', item === button));
+      const photo = $('#mimg');
+      photo.src = O.al[Number(button.dataset.i)];
+      photo.getAnimations().forEach(animation => animation.cancel());
+      if (MO) photo.animate([{ opacity: .5, scale: '1.025' }, { opacity: 1, scale: '1' }], { duration: 280, easing: EZ });
+    });
     const m = $('#mph'), im = $('#mimg');
-    if (matchMedia('(hover:hover)').matches) { m.onmousemove = e => { const r = m.getBoundingClientRect(); im.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`; im.style.transform = 'scale(1.8)'; }; m.onmouseleave = () => im.style.transform = ''; }
+    if (MO && matchMedia('(hover:hover) and (pointer:fine)').matches) { m.onmousemove = e => { const r = m.getBoundingClientRect(); im.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`; im.style.transform = 'scale(1.8)'; }; m.onmouseleave = () => im.style.transform = ''; }
   }
 }
 
@@ -927,11 +1003,14 @@ window.VG = {
 (async function boot() {
   header();
   $('#app').innerHTML = `<div class="wrap" style="padding-block:140px 60px"><div class="sk" style="height:60px;width:50%"></div><div class="grid" style="margin-top:40px">${skCards(4)}</div></div>`;
-  try { S.products = await API.listProducts(); }
+  try {
+    if (API.mode === 'supabase' && !API.client) throw new Error('The Supabase library could not load');
+    S.products = await API.listProducts();
+  }
   catch (x) { splashOut(); $('#app').innerHTML = `<div class="gate"><div><div class="lab">Connection problem</div><h1>The shop couldn't load.</h1><p class="muted">${esc(x.message)}. Check SUPABASE_URL and SUPABASE_ANON_KEY in js/config.js, and that supabase/schema.sql has run.</p><button class="btn p" onclick="location.reload()">Try again</button></div></div>`; return; }
   S.cart = S.cart.filter(c => P(c.pid)); saveCart();
   try { await setUser(await API.getSession()); } catch (e) { console.warn(e); }
-  API.onAuth(async u => { if ((u?.id || null) !== (S.user?.id || null)) { await setUser(u); route(true); } });
+  API.onAuth(u => setTimeout(async () => { if ((u?.id || null) !== (S.user?.id || null)) { await setUser(u); route(true); } }, 0));
   try { await route(); } finally { splashOut(); }
 })();
 })();

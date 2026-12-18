@@ -7,8 +7,8 @@
  */
 (function () {
   const C = window.VERDANA_CONFIG || {};
-  const LIVE = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
-  const sb = LIVE
+  const LIVE = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY);
+  const sb = LIVE && window.supabase
     ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
         auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
       })
@@ -84,6 +84,13 @@
   const db = () => { if (!mem) { try { mem = JSON.parse(localStorage.getItem(KEY)); } catch (e) { } if (!mem) mem = seed(); } return mem; };
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { } };
   const authListeners = new Set(), orderListeners = new Set();
+  if (!LIVE) window.addEventListener('storage', async event => {
+    if (event.key !== KEY) return;
+    mem = null;
+    const user = await API.getSession();
+    authListeners.forEach(listener => listener(user));
+    orderListeners.forEach(listener => listener({eventType: 'SYNC', new: {}}));
+  });
   const clone = o => JSON.parse(JSON.stringify(o));
 
   /* ------------------------------------------------------------------ helpers */
