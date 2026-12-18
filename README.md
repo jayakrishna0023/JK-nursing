@@ -117,3 +117,7 @@ The site is static, so you can deploy the folder as-is to Vercel, Netlify, Cloud
 ## Changing business rules
 
 The free-delivery threshold (₹499) and fee (₹79) appear in both `js/config.js` and `place_order()` in `schema.sql`. Size and planter surcharges appear in `js/app.js` (`SIZES`, `POTS`) and in `place_order()`. Keep each pair in sync.
+
+## Staff order monitor
+
+Open `admin.html` on the same host as the storefront. In demo mode, sign in with `admin@shop.in` and code `123456`. Select a status tile to filter the queue, open an order for delivery details, or change its status in the table. Refresh reloads orders from the current data source. Both sites use the Supabase settings and staff role setup described above.
